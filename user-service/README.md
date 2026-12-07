@@ -29,6 +29,8 @@ API rate limiting, compression, structured Winston logs (including HTTP access
 logs), 404 handling, and centralized error responses. Set `LOG_LEVEL` to
 configure log verbosity. The default rate limiter uses in-memory storage;
 configure a shared store before deploying multiple service instances.
+Errors return a stable machine-readable `code`; use `AppErrors` from
+`src/utils/errors.ts` to provide an application-specific code and HTTP status.
 
 ## Endpoints
 

@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler } from 'express';
-import { nodeEnv } from '../config/env.ts';
+import { nodeEnv } from '../config/config.ts';
 import logger from '../config/logger.ts';
+import { AppErrors } from '../utils/errors.ts';
 
 function getStatusCode(error: unknown): number {
   if (typeof error !== 'object' || error === null) {
@@ -34,17 +35,25 @@ const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
   }
 
   const statusCode = getStatusCode(error);
+  const code =
+    (error instanceof AppErrors && error.code) ||
+    (statusCode >= 500
+      ? 'INTERNAL_SERVER_ERROR'
+      : statusCode === 404
+        ? 'NOT_FOUND'
+        : 'REQUEST_ERROR');
   const message =
     statusCode === 500 && nodeEnv === 'production'
       ? 'Internal server error'
       : getMessage(error);
 
   logger.log(statusCode >= 500 ? 'error' : 'warn', 'Request failed', {
+    code,
     error: getErrorDetails(error),
     statusCode,
   });
 
-  res.status(statusCode).json({ success: false, message });
+  res.status(statusCode).json({ success: false, code, message });
 };
 
 export default errorHandler;

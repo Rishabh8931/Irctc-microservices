@@ -1,5 +1,5 @@
 import { createLogger, format, transports } from 'winston';
-import { nodeEnv } from './env.ts';
+import { nodeEnv } from './config.ts';
 
 const logger = createLogger({
   level: process.env.LOG_LEVEL ?? (nodeEnv === 'production' ? 'info' : 'debug'),
