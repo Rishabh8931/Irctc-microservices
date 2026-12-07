@@ -1,0 +1,42 @@
+# User Service
+
+TypeScript Express API scaffold for the IRCTC ticket-booking system. Business
+logic and persistence are intentionally not included.
+
+## Requirements
+
+- Node.js 20 or newer
+- npm
+- TypeScript (installed through the project dependencies)
+
+## Run locally
+
+```sh
+npm install
+cp .env.example .env
+npm run dev
+```
+
+The development server listens on port `4001` by default. Configure `PORT` and
+the comma-separated `CORS_ORIGINS` allowlist in `.env` as needed. An empty
+`CORS_ORIGINS` disables cross-origin browser access.
+
+## Middleware
+
+The app includes Helmet security headers, an explicit CORS allowlist, HTTP
+parameter-pollution protection, a JSON/urlencoded request-size limit,
+API rate limiting, compression, structured Winston logs (including HTTP access
+logs), 404 handling, and centralized error responses. Set `LOG_LEVEL` to
+configure log verbosity. The default rate limiter uses in-memory storage;
+configure a shared store before deploying multiple service instances.
+
+## Endpoints
+
+- `GET /api/v1/health` — basic liveness response
+
+## Scripts
+
+- `npm run dev` — run TypeScript with automatic reloads
+- `npm run typecheck` — type-check the source
+- `npm run build` — compile TypeScript into `dist`
+- `npm start` — start the compiled service (run `npm run build` first)
