@@ -14,12 +14,18 @@ logic and persistence are intentionally not included.
 ```sh
 npm install
 cp .env.example .env
+docker compose up -d redis
 npm run dev
 ```
 
 The development server listens on port `4001` by default. Configure `PORT` and
 the comma-separated `CORS_ORIGINS` allowlist in `.env` as needed. An empty
 `CORS_ORIGINS` disables cross-origin browser access.
+
+The service uses a single Redis client configured by `REDIS_URL`. For Docker
+Compose, set it to `redis://redis:6379` when the Redis service is named `redis`;
+for local development, the example uses `redis://localhost:6379`. Redis must be
+available before the service starts.
 
 ## Middleware
 
