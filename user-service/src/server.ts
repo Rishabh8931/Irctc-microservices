@@ -2,12 +2,13 @@ import 'dotenv/config';
 import app from './app.ts';
 import { port } from './config/config.ts';
 import logger from './config/logger.ts';
+import { prismaService } from './config/prisma.ts';
 import { redisService } from './config/redis.ts';
 
 
 const startServer = async (): Promise<void> => {
   try {
-    await redisService.connect();
+    await Promise.all([redisService.connect(), prismaService.connect()]);
 
     const server = app.listen(port, () => {
       logger.info('User service listening', { port });
@@ -29,11 +30,10 @@ const startServer = async (): Promise<void> => {
           process.exitCode = 1;
         }
 
-        void redisService
-          .disconnect()
-          .then(() => logger.info('Redis connection closed'))
+        void Promise.all([redisService.disconnect(), prismaService.disconnect()])
+          .then(() => logger.info('Database connections closed'))
           .catch((disconnectError: unknown) => {
-            logger.error('Redis shutdown failed', { error: disconnectError });
+            logger.error('Database shutdown failed', { error: disconnectError });
             process.exitCode = 1;
           });
       });
@@ -43,10 +43,9 @@ const startServer = async (): Promise<void> => {
       logger.error('HTTP server error', {
         error: { message: error.message, stack: error.stack },
       });
-      void redisService
-        .disconnect()
+      void Promise.all([redisService.disconnect(), prismaService.disconnect()])
         .catch((disconnectError: unknown) => {
-          logger.error('Redis shutdown failed', { error: disconnectError });
+          logger.error('Database shutdown failed', { error: disconnectError });
         })
         .finally(() => {
           process.exitCode = 1;
@@ -57,9 +56,11 @@ const startServer = async (): Promise<void> => {
     process.once('SIGTERM', shutdown);
   } catch (error) {
     logger.error('Error starting user service', { error });
-    await redisService.disconnect().catch((disconnectError: unknown) => {
-      logger.error('Redis shutdown after startup failure failed', { error: disconnectError });
-    });
+    await Promise.all([redisService.disconnect(), prismaService.disconnect()]).catch(
+      (disconnectError: unknown) => {
+        logger.error('Database shutdown after startup failure failed', { error: disconnectError });
+      },
+    );
     process.exitCode = 1;
   }
 };

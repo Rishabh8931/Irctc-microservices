@@ -11,4 +11,5 @@ export const corsOrigins = (process.env.CORS_ORIGINS ?? '')
 
 export const nodeEnv = process.env.NODE_ENV ?? 'development';
 export const redisUrl = process.env.REDIS_URL ?? 'redis://localhost:6379';
+export const databaseUrl = process.env.DATABASE_URL;
 export { port };
