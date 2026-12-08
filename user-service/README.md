@@ -18,6 +18,10 @@ docker compose up -d redis
 npm run dev
 ```
 
+Start RedisInsight with `docker compose up -d redis-insight`, then open
+`http://localhost:5540`. When adding the Redis connection in the UI, use host
+`redis` and port `6379`.
+
 The development server listens on port `4001` by default. Configure `PORT` and
 the comma-separated `CORS_ORIGINS` allowlist in `.env` as needed. An empty
 `CORS_ORIGINS` disables cross-origin browser access.
