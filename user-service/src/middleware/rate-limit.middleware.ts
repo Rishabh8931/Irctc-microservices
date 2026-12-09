@@ -6,5 +6,9 @@ export const apiLimiter = rateLimit({
   limit: 100,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  message: ApiResponse.fail('Too many requests, please try again later', 'RATE_LIMIT_EXCEEDED'),
+  handler: (_req, res) => {
+    res.status(429).json(
+      ApiResponse.fail('Too many requests, please try again later', 'RATE_LIMIT_EXCEEDED'),
+    );
+  },
 });

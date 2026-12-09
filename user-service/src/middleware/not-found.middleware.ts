@@ -1,9 +1,8 @@
 import type { RequestHandler } from 'express';
+import { NotFoundError } from '../utils/errors.ts';
 
 const notFound: RequestHandler = (req, _res, next) => {
-  const error = new Error(`Route ${req.method} ${req.originalUrl} not found`);
-  Object.assign(error, { statusCode: 404 });
-  next(error);
+  next(new NotFoundError('Route not found'));
 };
 
 export default notFound;

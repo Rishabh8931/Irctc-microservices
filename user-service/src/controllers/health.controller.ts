@@ -3,10 +3,12 @@ import { ApiResponse } from '../utils/api-response.ts';
 
 export const getHealth: RequestHandler = (_req, res) => {
   res.status(200).json(
-    ApiResponse.ok({
+    ApiResponse.ok(
+      {
       status: 'ok',
       timestamp: new Date().toISOString(),
-    }, 'Health check successful', '200'),
-
+      },
+      { message: 'Health check successful' },
+    ),
   );
 };

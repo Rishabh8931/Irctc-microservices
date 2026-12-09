@@ -1,16 +1,21 @@
-import logger from "./../config/logger";
-import { Request, Response, NextFunction } from "express";
+import type { RequestHandler } from 'express';
+import logger from '../config/logger.ts';
 
-const reqLogger = (req: Request, res: Response, next: NextFunction) => {
-    logger.debug(`[${req.method} ${req.originalUrl}]`)
-    const start = Date.now();
+const reqLogger: RequestHandler = (req, res, next) => {
+  const start = Date.now();
 
-    res.on('finish', () => {    
-         const duration = Date.now() - start;
-         logger.info(`[${req.method} ${req.originalUrl} - status: ${res.statusCode}] - ${duration}ms`);
-    }
-    );
-    next();
+  res.on('finish', () => {
+    const routePath = req.route?.path;
+
+    logger.info('Request completed', {
+      method: req.method,
+      path: typeof routePath === 'string' ? routePath : '/',
+      statusCode: res.statusCode,
+      durationMs: Date.now() - start,
+    });
+  });
+
+  next();
 };
 
 export default reqLogger;

@@ -1,0 +1,67 @@
+import { AppErrors } from "../utils/errors.ts";
+import type { UserType } from "../utils/validations/user.validation.ts";
+import type { UserRepository } from "../repository/user.repository.ts";
+import type { OtpGenerator } from "../utils/otp.ts";
+import type { PasswordService } from "../utils/password.ts";
+import type { PendingRegistrationMetadata } from "../types/auth.ts";
+
+export type { PendingRegistrationMetadata } from "../types/auth.ts";
+
+interface AuthServiceDependencies {
+  userRepository: UserRepository;
+  passwordService: Pick<PasswordService, "hashPassword">;
+  otpGenerator: Pick<OtpGenerator, "generate" | "generateAndStoreOtp">;
+  sendOtpEmail: (email: string, otp: string) => Promise<unknown>;
+}
+
+export class AuthService {
+  private readonly userRepository: UserRepository;
+  private readonly passwordService: AuthServiceDependencies["passwordService"];
+  private readonly otpGenerator: AuthServiceDependencies["otpGenerator"];
+  private readonly sendOtpEmail: AuthServiceDependencies["sendOtpEmail"];
+  private meta: PendingRegistrationMetadata = {} as PendingRegistrationMetadata;
+
+  constructor(dependencies: AuthServiceDependencies) {
+    this.userRepository = dependencies.userRepository;
+    this.passwordService = dependencies.passwordService;
+    this.otpGenerator = dependencies.otpGenerator;
+    this.sendOtpEmail = dependencies.sendOtpEmail;
+  }
+
+  async sendOtp(userData: UserType): Promise<{ otpSessionId: string }> {
+    const existingUser = await this.userRepository.findByEmail(userData.email);
+
+    if (existingUser) {
+      throw new AppErrors(
+        "A user with this email already exists",
+        409,
+        "USER_ALREADY_EXISTS",
+      );
+    }
+    const passwordHash = await this.passwordService.hashPassword(
+      userData.password,
+    );
+
+    this.meta = {
+      firstName: userData.firstName,
+      lastName: userData.lastName,
+      email: userData.email,
+      passwordHash: passwordHash,
+    };
+
+    const { otp, otpSessionId } =
+      await this.otpGenerator.generateAndStoreOtp(this.meta);
+
+    try {
+      await this.sendOtpEmail(userData.email, otp);
+    } catch (error) {
+      throw new AppErrors("otp not sent", 400, "OTP_SEND_UNSUCCESSFULL");
+    }
+
+    return {otpSessionId}
+  }
+
+  
+
+ 
+}
