@@ -71,4 +71,7 @@ export const config = Object.freeze({
     resendApiKey: readOptionalEnv('RESEND_API_KEY'),
     fromAddress: readOptionalEnv('RESEND_FROM_EMAIL'),
   }),
+
+  
+
 });

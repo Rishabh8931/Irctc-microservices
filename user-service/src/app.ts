@@ -1,4 +1,5 @@
 import compression from 'compression';
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
@@ -32,6 +33,7 @@ app.use(compression());
 app.use(reqLogger);
 app.use(express.json({ limit: config.app.requestBodyLimit }));
 app.use(express.urlencoded({ extended: false, limit: config.app.requestBodyLimit }));
+app.use(cookieParser());
 app.use('/health', (_req, res) => {
   res.status(200).json(ApiResponse.ok({ status: 'ok' }));
 });

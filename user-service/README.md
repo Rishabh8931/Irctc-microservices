@@ -43,7 +43,9 @@ available before the service starts.
 `API_RATE_LIMIT_WINDOW_MS` and `API_RATE_LIMIT_MAX_REQUESTS` control the
 general API limiter. `OTP_RATE_LIMIT_WINDOW_SECONDS`,
 `OTP_RATE_LIMIT_MAX_REQUESTS`, and `OTP_TTL_SECONDS` control OTP issuance and
-session expiry. Set `HMAC_SECRET` to a random secret of at least 32 characters;
+session expiry; the TTL applies to both the Redis OTP session and the
+`otp_session_id` browser cookie. Set `HMAC_SECRET` to a random secret of at
+least 32 characters;
 OTP generation fails when it is missing or too short. Configure
 `RESEND_API_KEY` and `RESEND_FROM_EMAIL` to enable email delivery.
 
