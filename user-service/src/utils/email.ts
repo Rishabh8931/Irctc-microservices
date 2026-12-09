@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import { config } from '../config/config.ts';
 
 export interface SendEmailOptions {
   to: string | string[];
@@ -22,8 +23,7 @@ function escapeHtml(value: string): string {
 }
 
 export async function sendEmail({ to, subject, html, text }: SendEmailOptions) {
-  const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.RESEND_FROM_EMAIL;
+  const { resendApiKey: apiKey, fromAddress: from } = config.email;
 
   if (!apiKey) {
     throw new Error('RESEND_API_KEY is required to send email');

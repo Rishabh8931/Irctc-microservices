@@ -1,6 +1,5 @@
-import 'dotenv/config';
 import app from './app.ts';
-import { port } from './config/config.ts';
+import { config } from './config/config.ts';
 import logger from './config/logger.ts';
 import { prismaService } from './config/prisma.ts';
 import { redisService } from './config/redis.ts';
@@ -10,8 +9,8 @@ const startServer = async (): Promise<void> => {
   try {
     await Promise.all([redisService.connect(), prismaService.connect()]);
 
-    const server = app.listen(port, () => {
-      logger.info('User service listening', { port });
+    const server = app.listen(config.app.port, () => {
+      logger.info('User service listening', { port: config.app.port });
     });
 
     let isShuttingDown = false;

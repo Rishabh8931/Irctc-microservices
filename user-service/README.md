@@ -22,9 +22,11 @@ Start RedisInsight with `docker compose up -d redis-insight`, then open
 `http://localhost:5540`. When adding the Redis connection in the UI, use host
 `redis` and port `6379`.
 
-The development server listens on port `4001` by default. Configure `PORT` and
-the comma-separated `CORS_ORIGINS` allowlist in `.env` as needed. An empty
-`CORS_ORIGINS` disables cross-origin browser access.
+Copy `.env.example` to `.env` and set the values for your environment. Runtime
+settings are parsed and validated in `src/config/config.ts`. Configure `PORT`,
+`SERVICE_NAME`, `NODE_ENV`, `LOG_LEVEL`, `REQUEST_BODY_LIMIT`, and the
+comma-separated `CORS_ORIGINS` allowlist there. An empty `CORS_ORIGINS`
+disables cross-origin browser access.
 
 The service uses singleton Redis and Prisma clients. Set `DATABASE_URL` to
 Neon's pooled connection URL for runtime queries and `DIRECT_URL` to the direct
@@ -35,6 +37,15 @@ The service uses a single Redis client configured by `REDIS_URL`. For Docker
 Compose, set it to `redis://redis:6379` when the Redis service is named `redis`;
 for local development, the example uses `redis://localhost:6379`. Redis must be
 available before the service starts.
+`REDIS_RECONNECT_BASE_DELAY_MS`, `REDIS_RECONNECT_MAX_DELAY_MS`, and
+`REDIS_RECONNECT_JITTER_MS` tune reconnect backoff.
+
+`API_RATE_LIMIT_WINDOW_MS` and `API_RATE_LIMIT_MAX_REQUESTS` control the
+general API limiter. `OTP_RATE_LIMIT_WINDOW_SECONDS`,
+`OTP_RATE_LIMIT_MAX_REQUESTS`, and `OTP_TTL_SECONDS` control OTP issuance and
+session expiry. Set `HMAC_SECRET` to a random secret of at least 32 characters;
+OTP generation fails when it is missing or too short. Configure
+`RESEND_API_KEY` and `RESEND_FROM_EMAIL` to enable email delivery.
 
 ## Middleware
 

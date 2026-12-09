@@ -1,5 +1,9 @@
-import 'dotenv/config';
-import { defineConfig, env } from 'prisma/config';
+import { defineConfig } from 'prisma/config';
+import { config } from './src/config/config.ts';
+
+if (!config.database.directUrl) {
+  throw new Error('DIRECT_URL must be configured for Prisma CLI commands');
+}
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',
@@ -7,6 +11,6 @@ export default defineConfig({
     path: 'prisma/migrations',
   },
   datasource: {
-    url: env('DIRECT_URL'),
+    url: config.database.directUrl,
   },
 });

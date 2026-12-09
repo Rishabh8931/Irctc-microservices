@@ -1,5 +1,5 @@
 import { createClient, type RedisClientOptions } from 'redis';
-import { redisUrl } from './config.ts';
+import { config } from './config.ts';
 import logger from './logger.ts';
 
 type RedisClient = ReturnType<typeof createClient>;
@@ -25,12 +25,20 @@ export class RedisService {
 
   static getInstance(): RedisService {
     if (!RedisService.instance) {
-      RedisService.instance = new RedisService(redisUrl, {
+      RedisService.instance = new RedisService(config.redis.url, {
         socket: {
           reconnectStrategy: (retries, cause) => {
-            const exponentialDelay = Math.min(100 * 2 ** retries, 5000);
-            const jitter = Math.floor(Math.random() * 100);
-            const delay = Math.min(exponentialDelay + jitter, 5000);
+            const exponentialDelay = Math.min(
+              config.redis.reconnectBaseDelayMs * 2 ** retries,
+              config.redis.reconnectMaxDelayMs,
+            );
+            const jitter = Math.floor(
+              Math.random() * config.redis.reconnectJitterMs,
+            );
+            const delay = Math.min(
+              exponentialDelay + jitter,
+              config.redis.reconnectMaxDelayMs,
+            );
 
             logger.warn('Redis reconnect scheduled', {
               attempt: retries + 1,

@@ -1,6 +1,6 @@
 import { ZodError } from 'zod';
 import type { ErrorRequestHandler } from 'express';
-import { nodeEnv } from '../config/config.ts';
+import { config } from '../config/config.ts';
 import logger from '../config/logger.ts';
 import { ApiResponse } from '../utils/api-response.ts';
 import { AppError } from '../utils/errors.ts';
@@ -206,7 +206,7 @@ function getRequestContext(req: Parameters<ErrorRequestHandler>[1]) {
   }
 }
 
-export function createErrorHandler(environment = nodeEnv): ErrorRequestHandler {
+export function createErrorHandler(environment = config.app.nodeEnv): ErrorRequestHandler {
   return (error, req, res, next) => {
     if (res.headersSent) {
       next(error);

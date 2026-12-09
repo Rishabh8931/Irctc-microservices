@@ -1,6 +1,6 @@
 import { PrismaNeon } from '@prisma/adapter-neon';
 import { PrismaClient } from '../generated/prisma/client.ts';
-import { databaseUrl, nodeEnv } from './config.ts';
+import { config } from './config.ts';
 import logger from './logger.ts';
 
 const globalForPrisma = globalThis as typeof globalThis & {
@@ -12,14 +12,14 @@ export class PrismaService {
   private readonly client: PrismaClient;
 
   private constructor() {
-    if (!databaseUrl) {
+    if (!config.database.url) {
       throw new Error('DATABASE_URL must be configured');
     }
 
-    const adapter = new PrismaNeon({ connectionString: databaseUrl });
+    const adapter = new PrismaNeon({ connectionString: config.database.url });
     this.client = globalForPrisma.prismaClient ?? new PrismaClient({ adapter });
 
-    if (nodeEnv !== 'production') {
+    if (config.app.nodeEnv !== 'production') {
       globalForPrisma.prismaClient = this.client;
     }
   }

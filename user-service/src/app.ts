@@ -3,7 +3,7 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import hpp from 'hpp';
-import { corsOrigins } from './config/config.ts';
+import { config } from './config/config.ts';
 import errorHandler from './middleware/error-handler.middleware.ts';
 import notFound from './middleware/not-found.middleware.ts';
 import { apiLimiter } from './middleware/rate-limit.middleware.ts';
@@ -15,7 +15,8 @@ const app = express();
 
 app.disable('x-powered-by');
 app.use(helmet());
-app.use(cors({ origin: corsOrigins.length > 0 ? corsOrigins : false,
+app.use(cors({
+  origin: config.app.corsOrigins.length > 0 ? [...config.app.corsOrigins] : false,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: [
@@ -29,8 +30,8 @@ app.use(cors({ origin: corsOrigins.length > 0 ? corsOrigins : false,
 app.use(hpp());
 app.use(compression());
 app.use(reqLogger);
-app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ extended: false, limit: '1mb' }));
+app.use(express.json({ limit: config.app.requestBodyLimit }));
+app.use(express.urlencoded({ extended: false, limit: config.app.requestBodyLimit }));
 app.use('/health', (_req, res) => {
   res.status(200).json(ApiResponse.ok({ status: 'ok' }));
 });

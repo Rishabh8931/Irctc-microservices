@@ -1,9 +1,10 @@
 import rateLimit from 'express-rate-limit';
+import { config } from '../config/config.ts';
 import { ApiResponse } from '../utils/api-response.ts';
 
 export const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 100,
+  windowMs: config.apiRateLimit.windowMs,
+  limit: config.apiRateLimit.maxRequests,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   handler: (_req, res) => {
