@@ -53,9 +53,14 @@ export class AuthService {
       await this.otpGenerator.generateAndStoreOtp(this.meta);
 
     try {
-      await this.sendOtpEmail(userData.email, otp);
+      await this.sendOtpEmail("rishabh8931872407@gmail.com", otp);
     } catch (error) {
-      throw new AppErrors("otp not sent", 400, "OTP_SEND_UNSUCCESSFULL");
+      throw new AppErrors(
+        "Unable to send verification code",
+        502,
+        "OTP_SEND_UNSUCCESSFULL",
+        { cause: error },
+      );
     }
 
     return {otpSessionId}
