@@ -45,9 +45,12 @@ general API limiter. `OTP_RATE_LIMIT_WINDOW_SECONDS`,
 `OTP_RATE_LIMIT_MAX_REQUESTS`, and `OTP_TTL_SECONDS` control OTP issuance and
 session expiry; the TTL applies to both the Redis OTP session and the
 `otp_session_id` browser cookie. Set `HMAC_SECRET` to a random secret of at
-least 32 characters;
-OTP generation fails when it is missing or too short. Configure
-`RESEND_API_KEY` and `RESEND_FROM_EMAIL` to enable email delivery.
+least 32 characters; OTP generation fails when it is missing or too short.
+
+Email delivery uses Resend by default. Configure `RESEND_API_KEY` and
+`RESEND_FROM_EMAIL` to keep using Resend. Set `EMAIL_PROVIDER=smtp` to use
+Nodemailer with SMTP instead, and configure `SMTP_HOST`, `SMTP_PORT`,
+`SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM`.
 
 ## Middleware
 

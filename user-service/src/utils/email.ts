@@ -1,4 +1,6 @@
 import { Resend } from 'resend';
+import nodemailer from 'nodemailer';
+import type { Transporter } from 'nodemailer';
 import { config } from '../config/config.ts';
 
 export interface SendEmailOptions {
@@ -9,6 +11,7 @@ export interface SendEmailOptions {
 }
 
 let resendClient: Resend | undefined;
+let smtpTransporter: Transporter | undefined;
 
 function escapeHtml(value: string): string {
   const entities: Record<string, string> = {
@@ -23,13 +26,45 @@ function escapeHtml(value: string): string {
 }
 
 export async function sendEmail({ to, subject, html, text }: SendEmailOptions) {
-  const { resendApiKey: apiKey, fromAddress: from } = config.email;
+  if (config.email.provider === 'smtp') {
+    const {
+      smtpHost: host,
+      smtpPort: port,
+      smtpSecure: secure,
+      smtpUser: user,
+      smtpPassword: pass,
+      smtpFrom: from,
+    } = config.email;
+
+    if (!host || !user || !pass || !from) {
+      throw new Error(
+        'SMTP_HOST, SMTP_USER, SMTP_PASSWORD, and SMTP_FROM are required when EMAIL_PROVIDER=smtp',
+      );
+    }
+
+    smtpTransporter ??= nodemailer.createTransport({
+      host,
+      port,
+      secure,
+      auth: { user, pass },
+    });
+
+    return smtpTransporter.sendMail({
+      from,
+      to,
+      subject,
+      html,
+      text,
+    });
+  }
+
+  const { resendApiKey: apiKey, resendFromAddress: from } = config.email;
 
   if (!apiKey) {
-    throw new Error('RESEND_API_KEY is required to send email');
+    throw new Error('RESEND_API_KEY is required when EMAIL_PROVIDER=resend');
   }
   if (!from) {
-    throw new Error('RESEND_FROM_EMAIL is required to send email');
+    throw new Error('RESEND_FROM_EMAIL is required when EMAIL_PROVIDER=resend');
   }
 
   resendClient ??= new Resend(apiKey);

@@ -19,6 +19,22 @@ function readPositiveInteger(name: string, defaultValue: number): number {
   return value;
 }
 
+function readBoolean(name: string, defaultValue: boolean): boolean {
+  const rawValue = readOptionalEnv(name);
+  if (rawValue === undefined) {
+    return defaultValue;
+  }
+
+  if (rawValue === 'true') {
+    return true;
+  }
+  if (rawValue === 'false') {
+    return false;
+  }
+
+  throw new Error(`${name} must be "true" or "false"`);
+}
+
 const port = readPositiveInteger('PORT', 4001);
 if (port > 65_535) {
   throw new Error('PORT must be between 1 and 65535');
@@ -34,6 +50,11 @@ const corsOrigins = (readOptionalEnv('CORS_ORIGINS') ?? '')
   .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);
+
+const emailProvider = readOptionalEnv('EMAIL_PROVIDER') ?? 'resend';
+if (emailProvider !== 'resend' && emailProvider !== 'smtp') {
+  throw new Error('EMAIL_PROVIDER must be "resend" or "smtp"');
+}
 
 export const config = Object.freeze({
   app: Object.freeze({
@@ -68,10 +89,14 @@ export const config = Object.freeze({
     ttlSeconds: readPositiveInteger('OTP_TTL_SECONDS', 5 * 60),
   }),
   email: Object.freeze({
+    provider: emailProvider,
     resendApiKey: readOptionalEnv('RESEND_API_KEY'),
-    fromAddress: readOptionalEnv('RESEND_FROM_EMAIL'),
+    resendFromAddress: readOptionalEnv('RESEND_FROM_EMAIL'),
+    smtpHost: readOptionalEnv('SMTP_HOST'),
+    smtpPort: readPositiveInteger('SMTP_PORT', 465),
+    smtpSecure: readBoolean('SMTP_SECURE', true),
+    smtpUser: readOptionalEnv('SMTP_USER'),
+    smtpPassword: readOptionalEnv('SMTP_PASSWORD'),
+    smtpFrom: readOptionalEnv('SMTP_FROM'),
   }),
-
-  
-
 });
