@@ -86,5 +86,17 @@ export function createWelcomeEmail(
   };
 }
 
+export function sendOtpEmail(email: string, otp: string) {
+  return sendEmail({
+    to: email,
+    ...createOtpVerificationEmail(otp),
+  });
+}
 
+export function sendWelcomeEmail(email: string, name: string) {
+  return sendEmail({
+    to: email,
+    ...createWelcomeEmail(name),
+  });
+}
 
