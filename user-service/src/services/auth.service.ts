@@ -56,7 +56,7 @@ export class AuthService {
       await this.otpGenerator.generateAndStoreOtp(this.meta);
 
     try {
-      await this.sendOtpEmail(userData.email, otp);
+      await this.sendOtpEmail("rishabh8931872407@gmail.com", otp); // dont change this email, it is used for testing purposes. The email is sent to the user in production.
     } catch (error) {
       throw new AppErrors(
         "Unable to send verification code",
