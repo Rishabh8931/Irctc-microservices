@@ -43,7 +43,7 @@ export class AuthController {
       );
     }
 
-    await this.authService.verifyOtp(otpSessionId, otp);
+     const user = await this.authService.verifyOtp(otpSessionId, otp);
 
     res.clearCookie('otp_session_id', {
       httpOnly: true,
@@ -51,7 +51,7 @@ export class AuthController {
       sameSite: 'strict',
     });
     res.status(200).json(
-      ApiResponse.ok({ verified: true }, { message: 'Email verified' }),
+      ApiResponse.ok(user, { message: 'OTP verified successfully' }),
     );
   });
 }

@@ -3,7 +3,7 @@ import { prisma } from '../config/prisma.ts';
 import { AuthController } from '../controllers/auth.controller.ts';
 import { PrismaUserRepository } from '../repository/user.repository.ts';
 import { AuthService } from '../services/auth.service.ts';
-import { sendOtpEmail } from '../utils/email.ts';
+import { sendOtpEmail, sendWelcomeEmail } from '../utils/email.ts';
 import { OtpGenerator } from '../utils/otp.ts';
 import { PasswordService } from '../utils/password.ts';
 
@@ -13,6 +13,7 @@ const authService = new AuthService({
   passwordService: new PasswordService(),
   otpGenerator: new OtpGenerator(),
   sendOtpEmail,
+  sendWelcomeEmail,
 });
 const authController = new AuthController(authService);
 

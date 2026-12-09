@@ -3,6 +3,7 @@ import type { UserType} from '../utils/validations/user.validation.ts';
 
 export type CreateUserData = Omit<UserType, 'password'> & {
   passwordHash: string;
+  emailVerified?: boolean;
 };
 
 export interface UserRepository {

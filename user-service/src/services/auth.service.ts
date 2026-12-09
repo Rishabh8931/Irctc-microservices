@@ -3,7 +3,7 @@ import type { UserType } from "../utils/validations/user.validation.ts";
 import type { UserRepository } from "../repository/user.repository.ts";
 import type { OtpGenerator } from "../utils/otp.ts";
 import type { PasswordService } from "../utils/password.ts";
-import type { PendingRegistrationMetadata } from "../types/auth.ts";
+import type { PendingRegistrationMetadata, VerifiedUser } from "../types/auth.ts";
 
 export type { PendingRegistrationMetadata } from "../types/auth.ts";
 
@@ -15,6 +15,7 @@ interface AuthServiceDependencies {
     "generate" | "generateAndStoreOtp" | "verifyOtp"
   >;
   sendOtpEmail: (email: string, otp: string) => Promise<unknown>;
+  sendWelcomeEmail: (email: string, name: string) => Promise<unknown>;
 }
 
 export class AuthService {
@@ -22,13 +23,14 @@ export class AuthService {
   private readonly passwordService: AuthServiceDependencies["passwordService"];
   private readonly otpGenerator: AuthServiceDependencies["otpGenerator"];
   private readonly sendOtpEmail: AuthServiceDependencies["sendOtpEmail"];
-  private meta: PendingRegistrationMetadata = {} as PendingRegistrationMetadata;
+  private readonly sendWelcomeEmail: AuthServiceDependencies["sendWelcomeEmail"];
 
   constructor(dependencies: AuthServiceDependencies) {
     this.userRepository = dependencies.userRepository;
     this.passwordService = dependencies.passwordService;
     this.otpGenerator = dependencies.otpGenerator;
     this.sendOtpEmail = dependencies.sendOtpEmail;
+    this.sendWelcomeEmail = dependencies.sendWelcomeEmail;
   }
 
   async sendOtp(userData: UserType): Promise<{ otpSessionId: string }> {
@@ -45,18 +47,18 @@ export class AuthService {
       userData.password,
     );
 
-    this.meta = {
+    const pendingRegistration: PendingRegistrationMetadata = {
       firstName: userData.firstName,
       lastName: userData.lastName,
       email: userData.email,
-      passwordHash: passwordHash,
+      passwordHash,
     };
 
     const { otp, otpSessionId } =
-      await this.otpGenerator.generateAndStoreOtp(this.meta);
+      await this.otpGenerator.generateAndStoreOtp(pendingRegistration);
 
     try {
-      await this.sendOtpEmail("rishabh8931872407@gmail.com", otp); // dont change this email, it is used for testing purposes. The email is sent to the user in production.
+      await this.sendOtpEmail(userData.email, otp); // dont change this email, it is used for testing purposes. The email is sent to the user in production.
     } catch (error) {
       throw new AppErrors(
         "Unable to send verification code",
@@ -72,14 +74,38 @@ export class AuthService {
   async verifyOtp(
     otpSessionId: string,
     otp: string,
-  ): Promise<PendingRegistrationMetadata> {
+  ): Promise<VerifiedUser> {
     const pendingRegistration = await this.otpGenerator.verifyOtp(
       otpSessionId,
       otp,
     );
 
-    // TODO: Create the verified user in the database from this registration data.
-    
-    return pendingRegistration;
+     const user = await this.userRepository.create({
+      firstName: pendingRegistration.firstName,
+      lastName: pendingRegistration.lastName,
+      email: pendingRegistration.email,
+      passwordHash: pendingRegistration.passwordHash,
+      emailVerified: true,
+    });
+
+    try {
+      await this.sendWelcomeEmail(user.email, user.firstName);
+    } catch (error) {
+      throw new AppErrors(
+        "Account created, but welcome email could not be sent",
+        502,
+        "WELCOME_EMAIL_SEND_UNSUCCESSFUL",
+        { cause: error },
+      );
+    }
+
+    return {
+      id: user.id,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
+      emailVerified: user.emailVerified,
+      createdAt: user.createdAt,
+    };
   }
 }
