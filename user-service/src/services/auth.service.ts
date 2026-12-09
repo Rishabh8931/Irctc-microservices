@@ -79,6 +79,7 @@ export class AuthService {
     );
 
     // TODO: Create the verified user in the database from this registration data.
+    
     return pendingRegistration;
   }
 }
