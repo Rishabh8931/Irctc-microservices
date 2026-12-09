@@ -7,4 +7,4 @@ export const userValidationSchema = z.object({
   email: z.email('Invalid email address').describe('Email address must be valid'),
 });
 
-export type UserValidation = z.infer<typeof userValidationSchema>;
+export type UserType = z.infer<typeof userValidationSchema>;
