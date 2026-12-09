@@ -30,4 +30,8 @@ export const registrationValidationSchema = userValidationSchema
   })
   .transform(({ confirmPassword: _confirmPassword, ...userData }) => userData);
 
+export const otpVerificationSchema = z.object({
+  otp: z.string().regex(/^\d{6}$/, "OTP must be a 6-digit code"),
+});
+
 export type UserType = z.infer<typeof userValidationSchema>;

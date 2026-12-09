@@ -2,18 +2,20 @@ import crypto from 'node:crypto';
 import { config } from '../config/config.ts';
 import { redisService } from '../config/redis.ts';
 import type { PendingRegistrationMetadata } from '../types/auth.ts';
-import { TooManyRequestsError } from './errors.ts';
+import { AppErrors, TooManyRequestsError } from './errors.ts';
 
 export interface OtpRedisStore {
   eval(
     script: string,
     options: { keys: string[]; arguments: string[] },
   ): Promise<unknown>;
+  get(key: string): Promise<string | null>;
   set(
     key: string,
     value: string,
     options: { EX: number },
   ): Promise<unknown>;
+  del(key: string): Promise<number>;
 }
 
 const INCREMENT_RATE_LIMIT_SCRIPT = `
@@ -24,7 +26,24 @@ end
 return count
 `;
 
+const MAX_VERIFICATION_ATTEMPTS = 5;
 const MIN_HMAC_SECRET_LENGTH = 32;
+
+function isOtpSession(
+  value: unknown,
+): value is PendingRegistrationMetadata & { hashedOtp: string } {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+
+  const session = value as Record<string, unknown>;
+  return typeof session.hashedOtp === 'string' &&
+    /^[\da-f]{64}$/i.test(session.hashedOtp) &&
+    typeof session.firstName === 'string' &&
+    typeof session.lastName === 'string' &&
+    typeof session.email === 'string' &&
+    typeof session.passwordHash === 'string';
+}
 
 export class OtpGenerator {
   private readonly length = 6;
@@ -85,5 +104,58 @@ export class OtpGenerator {
     );
 
     return { otp, otpSessionId };
+  }
+
+  async verifyOtp(
+    otpSessionId: string,
+    otp: string,
+  ): Promise<PendingRegistrationMetadata> {
+    const sessionKey = `otp:session:${otpSessionId}`;
+    const serializedSession = await this.redis.get(sessionKey);
+
+    if (!serializedSession) {
+      throw new AppErrors('Invalid or expired verification code', 401, 'INVALID_OTP');
+    }
+
+    const session: unknown = JSON.parse(serializedSession);
+    if (!isOtpSession(session)) {
+      throw new Error('Redis returned an invalid OTP session');
+    }
+
+    const attemptKey = `otp:attempts:${otpSessionId}`;
+    const attemptResult = await this.redis.eval(INCREMENT_RATE_LIMIT_SCRIPT, {
+      keys: [attemptKey],
+      arguments: [String(config.otp.ttlSeconds)],
+    });
+
+    if (typeof attemptResult !== 'number' || !Number.isSafeInteger(attemptResult)) {
+      throw new TypeError('Redis returned an invalid OTP verification count');
+    }
+
+    if (attemptResult > MAX_VERIFICATION_ATTEMPTS) {
+      await this.redis.del(sessionKey);
+      await this.redis.del(attemptKey);
+      throw new AppErrors(
+        'Too many verification attempts. Request a new code.',
+        429,
+        'OTP_ATTEMPTS_EXCEEDED',
+      );
+    }
+
+    const expectedHash = Buffer.from(this.hmacFor(session.email, otp), 'hex');
+    const storedHash = Buffer.from(session.hashedOtp, 'hex');
+
+    if (!crypto.timingSafeEqual(expectedHash, storedHash)) {
+      throw new AppErrors('Invalid or expired verification code', 401, 'INVALID_OTP');
+    }
+
+    const deletedSessions = await this.redis.del(sessionKey);
+    if (deletedSessions !== 1) {
+      throw new AppErrors('Invalid or expired verification code', 401, 'INVALID_OTP');
+    }
+    await this.redis.del(attemptKey);
+
+    const { hashedOtp: _hashedOtp, ...pendingRegistration } = session;
+    return pendingRegistration;
   }
 }

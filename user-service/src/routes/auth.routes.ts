@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { prisma } from '../config/prisma.ts';
-import { createAuthController } from '../controllers/auth.controller.ts';
+import { AuthController } from '../controllers/auth.controller.ts';
 import { PrismaUserRepository } from '../repository/user.repository.ts';
 import { AuthService } from '../services/auth.service.ts';
 import { sendOtpEmail } from '../utils/email.ts';
@@ -14,8 +14,9 @@ const authService = new AuthService({
   otpGenerator: new OtpGenerator(),
   sendOtpEmail,
 });
-const authController = createAuthController(authService);
+const authController = new AuthController(authService);
 
 authRouter.post('/auth/send-otp', authController.sendOtp);
+authRouter.post('/auth/verify-otp', authController.verifyOtp);
 
 export default authRouter;

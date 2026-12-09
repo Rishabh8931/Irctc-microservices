@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { test } from 'node:test';
 import { OtpGenerator, type OtpRedisStore } from '../src/utils/otp.ts';
-import { TooManyRequestsError } from '../src/utils/errors.ts';
+import { AppErrors, TooManyRequestsError } from '../src/utils/errors.ts';
 import type { PendingRegistrationMetadata } from '../src/types/auth.ts';
 
 class MemoryOtpStore implements OtpRedisStore {
-  count = 0;
   readonly stored = new Map<string, { value: string; ttlSeconds: number }>();
+  readonly counters = new Map<string, number>();
   lastRateLimitScript = '';
   lastRateLimitArguments: string[] = [];
 
@@ -17,8 +17,18 @@ class MemoryOtpStore implements OtpRedisStore {
   ): Promise<unknown> {
     this.lastRateLimitScript = script;
     this.lastRateLimitArguments = options.arguments;
-    this.count += 1;
-    return this.count;
+    const key = options.keys[0];
+    if (!key) {
+      throw new Error('Expected a Redis key');
+    }
+
+    const count = (this.counters.get(key) ?? 0) + 1;
+    this.counters.set(key, count);
+    return count;
+  }
+
+  async get(key: string): Promise<string | null> {
+    return this.stored.get(key)?.value ?? null;
   }
 
   async set(
@@ -28,6 +38,11 @@ class MemoryOtpStore implements OtpRedisStore {
   ): Promise<unknown> {
     this.stored.set(key, { value, ttlSeconds: options.EX });
     return 'OK';
+  }
+
+  async del(key: string): Promise<number> {
+    const deleted = this.stored.delete(key) || this.counters.delete(key);
+    return Number(deleted);
   }
 }
 
@@ -85,6 +100,46 @@ test('rejects OTP requests after five in the one-hour window', async () => {
       error.code === 'OTP_RATE_LIMIT_EXCEEDED',
   );
   assert.equal(redis.stored.size, 5);
+});
+
+test('verifies an OTP and consumes its session', async () => {
+  const redis = new MemoryOtpStore();
+  const generator = new OtpGenerator(redis, testSecret);
+  const { otp, otpSessionId } =
+    await generator.generateAndStoreOtp(pendingRegistration);
+
+  const verifiedRegistration = await generator.verifyOtp(otpSessionId, otp);
+
+  assert.deepEqual(verifiedRegistration, pendingRegistration);
+  assert.equal(await redis.get(`otp:session:${otpSessionId}`), null);
+  await assert.rejects(
+    generator.verifyOtp(otpSessionId, otp),
+    (error: unknown) =>
+      error instanceof AppErrors && error.code === 'INVALID_OTP',
+  );
+});
+
+test('limits OTP verification to five attempts', async () => {
+  const redis = new MemoryOtpStore();
+  const generator = new OtpGenerator(redis, testSecret);
+  const { otp, otpSessionId } =
+    await generator.generateAndStoreOtp(pendingRegistration);
+  const incorrectOtp = otp === '000000' ? '000001' : '000000';
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await assert.rejects(
+      generator.verifyOtp(otpSessionId, incorrectOtp),
+      (error: unknown) =>
+        error instanceof AppErrors && error.code === 'INVALID_OTP',
+    );
+  }
+
+  await assert.rejects(
+    generator.verifyOtp(otpSessionId, incorrectOtp),
+    (error: unknown) =>
+      error instanceof AppErrors && error.code === 'OTP_ATTEMPTS_EXCEEDED',
+  );
+  assert.equal(await redis.get(`otp:session:${otpSessionId}`), null);
 });
 
 test('requires a configured-strength HMAC secret', () => {

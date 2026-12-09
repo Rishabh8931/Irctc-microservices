@@ -10,7 +10,10 @@ export type { PendingRegistrationMetadata } from "../types/auth.ts";
 interface AuthServiceDependencies {
   userRepository: UserRepository;
   passwordService: Pick<PasswordService, "hashPassword">;
-  otpGenerator: Pick<OtpGenerator, "generate" | "generateAndStoreOtp">;
+  otpGenerator: Pick<
+    OtpGenerator,
+    "generate" | "generateAndStoreOtp" | "verifyOtp"
+  >;
   sendOtpEmail: (email: string, otp: string) => Promise<unknown>;
 }
 
@@ -53,7 +56,7 @@ export class AuthService {
       await this.otpGenerator.generateAndStoreOtp(this.meta);
 
     try {
-      await this.sendOtpEmail("rishabh8931872407@gmail.com", otp);
+      await this.sendOtpEmail(userData.email, otp);
     } catch (error) {
       throw new AppErrors(
         "Unable to send verification code",
@@ -66,7 +69,16 @@ export class AuthService {
     return {otpSessionId}
   }
 
-  
+  async verifyOtp(
+    otpSessionId: string,
+    otp: string,
+  ): Promise<PendingRegistrationMetadata> {
+    const pendingRegistration = await this.otpGenerator.verifyOtp(
+      otpSessionId,
+      otp,
+    );
 
- 
+    // TODO: Create the verified user in the database from this registration data.
+    return pendingRegistration;
+  }
 }
