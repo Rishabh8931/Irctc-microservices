@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler } from 'express';
 import { nodeEnv } from '../config/config.ts';
 import logger from '../config/logger.ts';
+import { ApiResponse } from '../utils/api-response.ts';
 import { AppErrors } from '../utils/errors.ts';
 
 function getStatusCode(error: unknown): number {
@@ -53,7 +54,7 @@ const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
     statusCode,
   });
 
-  res.status(statusCode).json({ success: false, code, message });
+  res.status(statusCode).json(ApiResponse.fail(message, code));
 };
 
 export default errorHandler;
