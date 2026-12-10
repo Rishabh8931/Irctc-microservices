@@ -59,6 +59,22 @@ export class RedisService {
     return this.client;
   }
 
+  async storeTokens(
+    key:string,
+    value:string,
+    ttlSeconds:number
+  ): Promise<void> {
+    if (!key || !value || !ttlSeconds) {
+      throw new TypeError('key, value, and ttlSeconds are required');
+    }
+
+    await this.client.set(
+     key,
+     value,
+    { EX: ttlSeconds }
+    );
+  }
+
   connect(): Promise<RedisClient> {
     if (this.client.isReady) {
       return Promise.resolve(this.client);

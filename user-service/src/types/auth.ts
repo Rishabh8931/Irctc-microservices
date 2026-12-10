@@ -13,3 +13,15 @@ export type VerifiedUser = {
   emailVerified: boolean;
   createdAt: Date;
 };
+
+export type LoginCredentials = {
+  email: string;
+  password: string;
+  deviceId: string;
+};
+
+export type LoggedInUserType = {
+  accessToken: string;
+  refreshToken: string;
+  loggedInUser: VerifiedUser;
+}

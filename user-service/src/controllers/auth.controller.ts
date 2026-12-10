@@ -8,11 +8,12 @@ import {
   otpVerificationSchema,
   registrationValidationSchema,
 } from '../utils/validations/user.validation.ts';
+import { generateDeviceId } from '../utils/deviceFingerprint.ts';
 
 export class AuthController {
-  private readonly authService: Pick<AuthService, 'sendOtp' | 'verifyOtp'>;
+  private readonly authService: Pick<AuthService, 'sendOtp' | 'verifyOtp' | 'login'>;
 
-  constructor(authService: Pick<AuthService, 'sendOtp' | 'verifyOtp'>) {
+  constructor(authService: Pick<AuthService, 'sendOtp' | 'verifyOtp' | 'login'>) {
     this.authService = authService;
   }
 
@@ -52,6 +53,40 @@ export class AuthController {
     });
     res.status(200).json(
       ApiResponse.ok(user, { message: 'OTP verified successfully' }),
+    );
+  });
+
+  readonly login: RequestHandler = asyncHandler(async (req, res) => {
+    const { email, password } = req.body;
+
+    if (typeof email !== 'string' || typeof password !== 'string') {
+      throw new UnauthorizedError(
+        'Email and password are required',
+        'EMAIL_PASSWORD_REQUIRED',
+      );
+    }
+
+    const deviceId = generateDeviceId(req);
+
+    const { accessToken, refreshToken, loggedInUser } =
+      await this.authService.login({ email, password, deviceId });
+
+    res.cookie('access_token', accessToken, {
+      httpOnly: true,
+      secure: config.app.nodeEnv === 'production',
+      sameSite: 'strict',
+      maxAge: config.authTokens.accessTokenTtlSeconds * 1000,
+    });
+    
+    res.cookie('refresh_token', refreshToken, {
+      httpOnly: true,
+      secure: config.app.nodeEnv === 'production',
+      sameSite: 'strict',
+      maxAge: config.authTokens.refreshTokenTtlSeconds * 1000,
+    });
+
+    res.status(200).json(
+      ApiResponse.ok(loggedInUser, { message: 'Login successful' }),
     );
   });
 }
