@@ -4,6 +4,14 @@ import logger from './logger.ts';
 
 type RedisClient = ReturnType<typeof createClient>;
 
+const ROTATE_TOKEN_SCRIPT = `
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+  redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
+  return 1
+end
+return 0
+`;
+
 export class RedisService {
   private static instance: RedisService | undefined;
   private readonly client: RedisClient;
@@ -73,6 +81,24 @@ export class RedisService {
      value,
     { EX: ttlSeconds }
     );
+  }
+
+  async rotateStoredToken(
+    key: string,
+    currentTokenId: string,
+    nextTokenId: string,
+    ttlSeconds: number,
+  ): Promise<boolean> {
+    if (!key || !currentTokenId || !nextTokenId || ttlSeconds <= 0) {
+      throw new TypeError('Token key, IDs, and a positive TTL are required');
+    }
+
+    const result = await this.client.eval(ROTATE_TOKEN_SCRIPT, {
+      keys: [key],
+      arguments: [currentTokenId, nextTokenId, String(ttlSeconds)],
+    });
+
+    return result === 1;
   }
 
   connect(): Promise<RedisClient> {

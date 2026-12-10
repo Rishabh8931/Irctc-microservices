@@ -18,10 +18,10 @@ test('generates and verifies access and refresh tokens for a user', () => {
     userId: 'user-123',
     tokenType: 'access',
   });
-  assert.deepEqual(tokens.verifyRefreshToken(refreshToken), {
-    userId: 'user-123',
-    tokenType: 'refresh',
-  });
+  const verifiedRefreshToken = tokens.verifyRefreshToken(refreshToken);
+  assert.equal(verifiedRefreshToken.userId, 'user-123');
+  assert.equal(verifiedRefreshToken.tokenType, 'refresh');
+  assert.match(verifiedRefreshToken.jti ?? '', /^[0-9a-f-]{36}$/i);
 });
 
 test('rejects invalid tokens and access/refresh token substitution', () => {

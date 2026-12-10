@@ -12,6 +12,7 @@ import type {
 import type { AuthTokenService } from "../utils/auth.ts";
 import type { RedisService } from "../config/redis.ts";
 import { config } from "../config/config.ts";
+import { UnauthorizedError } from "../utils/errors.ts";
 export type { PendingRegistrationMetadata } from "../types/auth.ts";
 
 interface AuthServiceDependencies {
@@ -28,7 +29,10 @@ interface AuthServiceDependencies {
     | "verifyAccessToken"
     | "verifyRefreshToken"
   >;
-  redis: Pick<RedisService, "storeTokens" | "get" | "del" | "set">;
+  redis: Pick<
+    RedisService,
+    "storeTokens" | "get" | "del" | "set" | "rotateStoredToken"
+  >;
   sendOtpEmail: (email: string, otp: string) => Promise<unknown>;
   sendWelcomeEmail: (email: string, name: string) => Promise<unknown>;
 }
@@ -180,6 +184,75 @@ export class AuthService {
       accessToken,
       refreshToken,
       loggedInUser: safeUser,
+    };
+  }
+
+  async rotateRefreshToken(
+    refreshToken: string,
+    deviceId: string,
+  ): Promise<LoggedInUserType> {
+    const tokenPayload = this.authTokenService.verifyRefreshToken(refreshToken);
+    if (!tokenPayload.jti) {
+      throw new UnauthorizedError(
+        "Invalid or expired refresh token",
+        "INVALID_REFRESH_TOKEN",
+      );
+    }
+
+    const refreshTokenKey = `refresh:${tokenPayload.userId}:${deviceId}`;
+    const storedTokenId = await this.redis.get(refreshTokenKey);
+    if (storedTokenId !== tokenPayload.jti) {
+      throw new UnauthorizedError(
+        "Refresh token has been revoked or already used",
+        "REFRESH_TOKEN_REVOKED",
+      );
+    }
+
+    const user = await this.userRepository.findById(tokenPayload.userId);
+    if (!user || !user.emailVerified) {
+      throw new UnauthorizedError(
+        "Invalid or expired refresh token",
+        "INVALID_REFRESH_TOKEN",
+      );
+    }
+
+    const accessToken = this.authTokenService.generateAccessToken(user.id);
+    const nextRefreshToken = this.authTokenService.generateRefreshToken(user.id);
+    const nextTokenPayload =
+      this.authTokenService.verifyRefreshToken(nextRefreshToken);
+
+    if (!nextTokenPayload.jti) {
+      throw new AppErrors(
+        "Could not create refresh token",
+        500,
+        "REFRESH_TOKEN_GENERATION_FAILED",
+      );
+    }
+
+    const rotated = await this.redis.rotateStoredToken(
+      refreshTokenKey,
+      tokenPayload.jti,
+      nextTokenPayload.jti,
+      config.authTokens.refreshTokenTtlSeconds,
+    );
+    if (!rotated) {
+      throw new UnauthorizedError(
+        "Refresh token has been revoked or already used",
+        "REFRESH_TOKEN_REVOKED",
+      );
+    }
+
+    return {
+      accessToken,
+      refreshToken: nextRefreshToken,
+      loggedInUser: {
+        id: user.id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        emailVerified: user.emailVerified,
+        createdAt: user.createdAt,
+      },
     };
   }
 }

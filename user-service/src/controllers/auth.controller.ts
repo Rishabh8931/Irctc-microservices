@@ -11,9 +11,17 @@ import {
 import { generateDeviceId } from '../utils/deviceFingerprint.ts';
 
 export class AuthController {
-  private readonly authService: Pick<AuthService, 'sendOtp' | 'verifyOtp' | 'login'>;
+  private readonly authService: Pick<
+    AuthService,
+    'sendOtp' | 'verifyOtp' | 'login' | 'rotateRefreshToken'
+  >;
 
-  constructor(authService: Pick<AuthService, 'sendOtp' | 'verifyOtp' | 'login'>) {
+  constructor(
+    authService: Pick<
+      AuthService,
+      'sendOtp' | 'verifyOtp' | 'login' | 'rotateRefreshToken'
+    >,
+  ) {
     this.authService = authService;
   }
 
@@ -87,6 +95,41 @@ export class AuthController {
 
     res.status(200).json(
       ApiResponse.ok(loggedInUser, { message: 'Login successful' }),
+    );
+  });
+
+  readonly rotateRefreshToken: RequestHandler = asyncHandler(async (req, res) => {
+    const refreshToken = req.cookies?.refresh_token;
+
+    if (typeof refreshToken !== 'string' || refreshToken.length === 0) {
+      throw new UnauthorizedError(
+        'Refresh token is missing or expired',
+        'REFRESH_TOKEN_MISSING',
+      );
+    }
+
+    const deviceId = generateDeviceId(req);
+
+    const {accessToken, refreshToken: newRefreshToken, loggedInUser } =
+      await this.authService.rotateRefreshToken(refreshToken, deviceId);
+
+
+    res.cookie('access_token', accessToken, {
+      httpOnly: true,
+      secure: config.app.nodeEnv === 'production',
+      sameSite: 'strict',
+      maxAge: config.authTokens.accessTokenTtlSeconds * 1000,
+    });
+
+    res.cookie('refresh_token', newRefreshToken, {
+      httpOnly: true,
+      secure: config.app.nodeEnv === 'production',
+      sameSite: 'strict',
+      maxAge: config.authTokens.refreshTokenTtlSeconds * 1000,
+    });
+
+    res.status(200).json(
+      ApiResponse.ok(loggedInUser, { message: 'Refresh token rotated successfully' }),
     );
   });
 }

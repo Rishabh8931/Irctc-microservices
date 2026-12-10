@@ -48,8 +48,8 @@ function readTokenPayload(
 
     return {
       userId: decoded.sub,
-      jti: decoded.jti,
       tokenType: expectedType,
+      ...(typeof decoded.jti === 'string' ? { jti: decoded.jti } : {}),
     };
   } catch {
     throw new UnauthorizedError(
