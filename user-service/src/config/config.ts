@@ -88,6 +88,12 @@ export const config = Object.freeze({
     rateLimitWindowSeconds: readPositiveInteger('OTP_RATE_LIMIT_WINDOW_SECONDS', 60 * 60),
     ttlSeconds: readPositiveInteger('OTP_TTL_SECONDS', 5 * 60),
   }),
+  authTokens: Object.freeze({
+    accessTokenSecret: readOptionalEnv('ACCESS_TOKEN_SECRET'),
+    refreshTokenSecret: readOptionalEnv('REFRESH_TOKEN_SECRET'),
+    accessTokenTtlSeconds: readPositiveInteger('ACCESS_TOKEN_TTL_SECONDS', 15 * 60),
+    refreshTokenTtlSeconds: readPositiveInteger('REFRESH_TOKEN_TTL_SECONDS', 7 * 24 * 60 * 60),
+  }),
   email: Object.freeze({
     provider: emailProvider,
     resendApiKey: readOptionalEnv('RESEND_API_KEY'),

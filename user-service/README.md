@@ -52,6 +52,12 @@ Email delivery uses Resend by default. Configure `RESEND_API_KEY` and
 Nodemailer with SMTP instead, and configure `SMTP_HOST`, `SMTP_PORT`,
 `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM`.
 
+Access and refresh JWTs use separate `ACCESS_TOKEN_SECRET` and
+`REFRESH_TOKEN_SECRET` values; set each to a distinct random secret of at
+least 32 characters. `ACCESS_TOKEN_TTL_SECONDS` and
+`REFRESH_TOKEN_TTL_SECONDS` configure their lifetimes (defaults: 900 and
+604800 seconds). The token helpers are in `src/utils/auth.ts`.
+
 ## Middleware
 
 The app includes Helmet security headers, an explicit CORS allowlist, HTTP
