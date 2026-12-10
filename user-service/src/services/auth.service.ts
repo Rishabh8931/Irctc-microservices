@@ -1,4 +1,4 @@
-import { AppErrors } from "../utils/errors.ts";
+import { AppErrors, ForbiddenError } from "../utils/errors.ts";
 import type { UserType } from "../utils/validations/user.validation.ts";
 import type { UserRepository } from "../repository/user.repository.ts";
 import type { OtpGenerator } from "../utils/otp.ts";
@@ -202,8 +202,8 @@ export class AuthService {
     const refreshTokenKey = `refresh:${tokenPayload.userId}:${deviceId}`;
     const storedTokenId = await this.redis.get(refreshTokenKey);
     if (storedTokenId !== tokenPayload.jti) {
-      throw new UnauthorizedError(
-        "Refresh token has been revoked or already used",
+      throw new ForbiddenError(
+       "Session has been expired or refresh token has been revoked",
         "REFRESH_TOKEN_REVOKED",
       );
     }

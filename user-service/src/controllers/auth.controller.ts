@@ -3,7 +3,7 @@ import { config } from '../config/config.ts';
 import type { AuthService } from '../services/auth.service.ts';
 import { ApiResponse } from '../utils/api-response.ts';
 import asyncHandler from '../utils/asyncHandler.ts';
-import { UnauthorizedError } from '../utils/errors.ts';
+import { ForbiddenError, UnauthorizedError } from '../utils/errors.ts';
 import {
   otpVerificationSchema,
   registrationValidationSchema,
@@ -102,8 +102,8 @@ export class AuthController {
     const refreshToken = req.cookies?.refresh_token;
 
     if (typeof refreshToken !== 'string' || refreshToken.length === 0) {
-      throw new UnauthorizedError(
-        'Refresh token is missing or expired',
+      throw new ForbiddenError(
+        'Session has been expired or refresh token has been revoked',
         'REFRESH_TOKEN_MISSING',
       );
     }
