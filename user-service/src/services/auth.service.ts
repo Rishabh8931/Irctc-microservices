@@ -3,12 +3,16 @@ import type { UserType } from "../utils/validations/user.validation.ts";
 import type { UserRepository } from "../repository/user.repository.ts";
 import type { OtpGenerator } from "../utils/otp.ts";
 import type { PasswordService } from "../utils/password.ts";
-import type { LoginCredentials, PendingRegistrationMetadata, VerifiedUser, LoggedInUserType } from "../types/auth.ts";
-import type {AuthTokenService} from "../utils/auth.ts";
+import type {
+  LoginCredentials,
+  PendingRegistrationMetadata,
+  VerifiedUser,
+  LoggedInUserType,
+} from "../types/auth.ts";
+import type { AuthTokenService } from "../utils/auth.ts";
 import type { RedisService } from "../config/redis.ts";
 import { config } from "../config/config.ts";
 export type { PendingRegistrationMetadata } from "../types/auth.ts";
-
 
 interface AuthServiceDependencies {
   userRepository: UserRepository;
@@ -19,9 +23,12 @@ interface AuthServiceDependencies {
   >;
   authTokenService: Pick<
     AuthTokenService,
-    "generateAccessToken" | "generateRefreshToken" | "verifyAccessToken" | "verifyRefreshToken"
+    | "generateAccessToken"
+    | "generateRefreshToken"
+    | "verifyAccessToken"
+    | "verifyRefreshToken"
   >;
-  redis: Pick<RedisService, "storeTokens">;
+  redis: Pick<RedisService, "storeTokens" | "get" | "del" | "set">;
   sendOtpEmail: (email: string, otp: string) => Promise<unknown>;
   sendWelcomeEmail: (email: string, name: string) => Promise<unknown>;
 }
@@ -80,19 +87,16 @@ export class AuthService {
       );
     }
 
-    return {otpSessionId}
+    return { otpSessionId };
   }
 
-  async verifyOtp(
-    otpSessionId: string,
-    otp: string,
-  ): Promise<VerifiedUser> {
+  async verifyOtp(otpSessionId: string, otp: string): Promise<VerifiedUser> {
     const pendingRegistration = await this.otpGenerator.verifyOtp(
       otpSessionId,
       otp,
     );
 
-     const user = await this.userRepository.create({
+    const user = await this.userRepository.create({
       firstName: pendingRegistration.firstName,
       lastName: pendingRegistration.lastName,
       email: pendingRegistration.email,
@@ -121,9 +125,13 @@ export class AuthService {
     };
   }
 
-  async login({ email, password, deviceId }: LoginCredentials): Promise<LoggedInUserType> {
+  async login({
+    email,
+    password,
+    deviceId,
+  }: LoginCredentials): Promise<LoggedInUserType> {
     const user = await this.userRepository.findByEmail(email);
-    
+
     if (!user?.password) {
       throw new AppErrors(
         "Invalid email or password",
@@ -131,8 +139,11 @@ export class AuthService {
         "INVALID_CREDENTIALS",
       );
     }
-   
-    const doesPasswordMatch = await this.passwordService.verifyPassword(password, user.password);
+
+    const doesPasswordMatch = await this.passwordService.verifyPassword(
+      password,
+      user.password,
+    );
     if (!doesPasswordMatch) {
       throw new AppErrors(
         "Invalid email or password",
@@ -153,22 +164,22 @@ export class AuthService {
       );
     }
 
-    
-
-    await this.redis.storeTokens( `refresh:${user.id}:${deviceId}`, jti, config.authTokens.refreshTokenTtlSeconds);
+    await this.redis.storeTokens(
+      `refresh:${user.id}:${deviceId}`,
+      jti,
+      config.authTokens.refreshTokenTtlSeconds,
+    );
+    const { password: _password, ...safeUser } = user;
+    await this.redis.set(
+      `user:${user.id}`,
+      JSON.stringify(safeUser),
+      config.authTokens.redisUserTtl,
+    );
 
     return {
       accessToken,
       refreshToken,
-      loggedInUser: {
-        id: user.id,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        email: user.email,
-        emailVerified: user.emailVerified,
-        createdAt: user.createdAt,
-      },
+      loggedInUser: safeUser,
     };
   }
 }
-

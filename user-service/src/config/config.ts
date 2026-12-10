@@ -89,6 +89,7 @@ export const config = Object.freeze({
     ttlSeconds: readPositiveInteger('OTP_TTL_SECONDS', 5 * 60),
   }),
   authTokens: Object.freeze({
+    redisUserTtl: readPositiveInteger('REDIS_USER_TTL', 86_400), // 1 day in seconds
     accessTokenSecret: readOptionalEnv('ACCESS_TOKEN_SECRET'),
     refreshTokenSecret: readOptionalEnv('REFRESH_TOKEN_SECRET'),
     accessTokenTtlSeconds: readPositiveInteger('ACCESS_TOKEN_TTL_SECONDS', 15 * 60),
