@@ -13,13 +13,21 @@ import { generateDeviceId } from '../utils/deviceFingerprint.ts';
 export class AuthController {
   private readonly authService: Pick<
     AuthService,
-    'sendOtp' | 'verifyOtp' | 'login' | 'rotateRefreshToken'
+    | 'sendOtp'
+    | 'verifyOtp'
+    | 'login'
+    | 'rotateRefreshToken'
+    | 'verifyGoogleIdToken'
   >;
 
   constructor(
     authService: Pick<
       AuthService,
-      'sendOtp' | 'verifyOtp' | 'login' | 'rotateRefreshToken'
+      | 'sendOtp'
+      | 'verifyOtp'
+      | 'login'
+      | 'rotateRefreshToken'
+      | 'verifyGoogleIdToken'
     >,
   ) {
     this.authService = authService;
@@ -130,6 +138,41 @@ export class AuthController {
 
     res.status(200).json(
       ApiResponse.ok(loggedInUser, { message: 'Refresh token rotated successfully' }),
+    );
+  });
+
+  readonly verifyGoogleIdToken: RequestHandler = asyncHandler(async (req, res) => {
+    const { idToken } = req.body;
+
+    if (typeof idToken !== 'string' || idToken.length === 0) {
+      throw new UnauthorizedError(
+        'Google ID token is required',
+        'GOOGLE_ID_TOKEN_REQUIRED',
+      );
+    }
+
+    const { accessToken, refreshToken, loggedInUser } =
+      await this.authService.verifyGoogleIdToken(
+        idToken,
+        generateDeviceId(req),
+      );
+
+    res.cookie('access_token', accessToken, {
+      httpOnly: true,
+      secure: config.app.nodeEnv === 'production',
+      sameSite: 'strict',
+      maxAge: config.authTokens.accessTokenTtlSeconds * 1000,
+    });
+
+    res.cookie('refresh_token', refreshToken, {
+      httpOnly: true,
+      secure: config.app.nodeEnv === 'production',
+      sameSite: 'strict',
+      maxAge: config.authTokens.refreshTokenTtlSeconds * 1000,
+    });
+
+    res.status(200).json(
+      ApiResponse.ok(loggedInUser, { message: 'Google login successful' }),
     );
   });
 }

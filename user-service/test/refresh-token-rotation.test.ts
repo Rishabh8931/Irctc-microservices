@@ -37,6 +37,9 @@ function createAuthService(
     async markEmailVerified() {
       return user;
     },
+    async authProviderRepo() {
+      return user;
+    },
   };
   const authService = new AuthService({
     userRepository,

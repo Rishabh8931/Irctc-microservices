@@ -95,6 +95,9 @@ export const config = Object.freeze({
     accessTokenTtlSeconds: readPositiveInteger('ACCESS_TOKEN_TTL_SECONDS', 15 * 60),
     refreshTokenTtlSeconds: readPositiveInteger('REFRESH_TOKEN_TTL_SECONDS', 7 * 24 * 60 * 60),
   }),
+  google: Object.freeze({
+    clientId: readOptionalEnv('GOOGLE_CLIENT_ID'),
+  }),
   email: Object.freeze({
     provider: emailProvider,
     resendApiKey: readOptionalEnv('RESEND_API_KEY'),

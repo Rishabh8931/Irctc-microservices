@@ -44,6 +44,9 @@ test('creates the user with verified email and the pending password hash after O
     async markEmailVerified() {
       return user;
     },
+    async authProviderRepo() {
+      return user;
+    },
   };
   const authService = new AuthService({
     userRepository,

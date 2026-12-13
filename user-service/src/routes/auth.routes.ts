@@ -24,6 +24,7 @@ const authController = new AuthController(authService);
 authRouter.post('/auth/send-otp', authController.sendOtp);
 authRouter.post('/auth/verify-otp', authController.verifyOtp);
 authRouter.post('/auth/login', authController.login);
+authRouter.post('/auth/google', authController.verifyGoogleIdToken);
 authRouter.post('/auth/rotate-refresh-token', authController.rotateRefreshToken);
 
 export default authRouter;

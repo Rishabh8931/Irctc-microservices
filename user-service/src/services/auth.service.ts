@@ -1,4 +1,6 @@
 import { AppErrors, ForbiddenError } from "../utils/errors.ts";
+import { OAuth2Client } from "google-auth-library";
+import type { User } from "../generated/prisma/client.ts";
 import type { UserType } from "../utils/validations/user.validation.ts";
 import type { UserRepository } from "../repository/user.repository.ts";
 import type { OtpGenerator } from "../utils/otp.ts";
@@ -8,12 +10,15 @@ import type {
   PendingRegistrationMetadata,
   VerifiedUser,
   LoggedInUserType,
+  GoogleUser,
 } from "../types/auth.ts";
 import type { AuthTokenService } from "../utils/auth.ts";
 import type { RedisService } from "../config/redis.ts";
 import { config } from "../config/config.ts";
 import { UnauthorizedError } from "../utils/errors.ts";
 export type { PendingRegistrationMetadata } from "../types/auth.ts";
+
+const googleOAuthClient = new OAuth2Client();
 
 interface AuthServiceDependencies {
   userRepository: UserRepository;
@@ -156,10 +161,17 @@ export class AuthService {
       );
     }
 
+    return this.createSession(user, deviceId);
+  }
+
+  private async createSession(
+    user: User,
+    deviceId: string,
+  ): Promise<LoggedInUserType> {
     const accessToken = this.authTokenService.generateAccessToken(user.id);
     const refreshToken = this.authTokenService.generateRefreshToken(user.id);
-
     const { jti } = this.authTokenService.verifyRefreshToken(refreshToken);
+
     if (!jti) {
       throw new AppErrors(
         "Could not create refresh token",
@@ -254,5 +266,52 @@ export class AuthService {
         createdAt: user.createdAt,
       },
     };
+  }
+
+  async verifyGoogleIdToken(
+    idToken: string,
+    deviceId: string,
+  ): Promise<LoggedInUserType> {
+    const clientId = config.google.clientId;
+    if (!clientId) {
+      throw new AppErrors(
+        "Google authentication is not configured",
+        500,
+        "GOOGLE_AUTH_NOT_CONFIGURED",
+      );
+    }
+
+    const ticket = await googleOAuthClient.verifyIdToken({
+      idToken,
+      audience: clientId,
+    });
+    const payload = ticket.getPayload();
+
+    if (
+      !payload?.sub ||
+      !payload.iss ||
+      !payload.email ||
+      payload.email_verified !== true
+    ) {
+      throw new UnauthorizedError(
+        "Google ID token does not contain a verified email",
+        "INVALID_GOOGLE_ID_TOKEN",
+      );
+    }
+
+  const googleUser: GoogleUser = {
+    email: payload.email,
+    firstName: payload.given_name,
+    lastName: payload.family_name,
+    provider: payload.iss
+      .replace(/^https?:\/\//i, "")
+      .replace(/\/$/, "")
+      .toLowerCase(),
+    emailIsVerified: payload.email_verified,
+    providerId: payload.sub,
+    };
+
+    const user = await this.userRepository.authProviderRepo(googleUser);
+    return this.createSession(user, deviceId);
   }
 }

@@ -24,4 +24,13 @@ export type LoggedInUserType = {
   accessToken: string;
   refreshToken: string;
   loggedInUser: VerifiedUser;
-}
+};
+
+export type GoogleUser = {
+  email: string;
+  firstName: string | undefined;
+  lastName: string | undefined;
+  provider: string;
+  emailIsVerified: boolean;
+  providerId: string;
+};

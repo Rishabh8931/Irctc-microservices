@@ -58,6 +58,12 @@ least 32 characters. `ACCESS_TOKEN_TTL_SECONDS` and
 `REFRESH_TOKEN_TTL_SECONDS` configure their lifetimes (defaults: 900 and
 604800 seconds). The token helpers are in `src/utils/auth.ts`.
 
+Google sign-in requires `GOOGLE_CLIENT_ID` to match the ID token audience. The
+`POST /api/v1/auth/google` endpoint verifies the token, links or creates the
+local account, then sets the service's access and refresh cookies. See
+[Google account linking and concurrency](./docs/google-account-linking.md) for
+the account-linking policy, race handling, and alternatives.
+
 ## Middleware
 
 The app includes Helmet security headers, an explicit CORS allowlist, HTTP
