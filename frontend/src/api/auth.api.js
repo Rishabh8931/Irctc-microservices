@@ -1,9 +1,11 @@
 import client from './client';
 
+const API_PREFIX = '/api/v1/auth';
+
 export const authApi = {
-  sendOtp: (data) => client.post('/users/auth/send-otp', data).then((r) => r.data),
-  verifyOtp: (otp) => client.post('/users/auth/verify-otp', { otp }).then((r) => r.data),
-  login: (email, password) => client.post('/users/auth/login', { email, password }).then((r) => r.data),
-  googleAuth: (idToken) => client.post('/users/auth/google-auth', { idToken }).then((r) => r.data),
-  getProfile: () => client.get('/users/user/profile').then((r) => r.data),
+  sendOtp: (data) => client.post(`${API_PREFIX}/send-otp`, data).then((r) => r.data),
+  verifyOtp: (otp) => client.post(`${API_PREFIX}/verify-otp`, { otp }).then((r) => r.data),
+  login: (email, password) => client.post(`${API_PREFIX}/login`, { email, password }).then((r) => r.data),
+  googleAuth: (idToken) => client.post(`${API_PREFIX}/google`, { idToken }).then((r) => r.data),
+  getProfile: () => client.get(`${API_PREFIX}/profile`).then((r) => r.data),
 };

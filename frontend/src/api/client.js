@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+const AUTH_API_PREFIX = '/api/v1/auth';
 
 const client = axios.create({
   baseURL: API_BASE,
@@ -35,7 +36,11 @@ client.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        await axios.post(`${API_BASE}/users/auth/refresh`, {}, { withCredentials: true });
+        await axios.post(
+          `${API_BASE}${AUTH_API_PREFIX}/rotate-refresh-token`,
+          {},
+          { withCredentials: true },
+        );
         processQueue(null);
         return client(originalRequest);
       } catch (refreshError) {

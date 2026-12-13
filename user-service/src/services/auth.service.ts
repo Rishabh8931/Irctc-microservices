@@ -268,6 +268,27 @@ export class AuthService {
     };
   }
 
+  async getProfile(accessToken: string): Promise<VerifiedUser> {
+    const tokenPayload = this.authTokenService.verifyAccessToken(accessToken);
+    const user = await this.userRepository.findById(tokenPayload.userId);
+
+    if (!user || !user.emailVerified) {
+      throw new UnauthorizedError(
+        "Invalid or expired access token",
+        "INVALID_ACCESS_TOKEN",
+      );
+    }
+
+    return {
+      id: user.id,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
+      emailVerified: user.emailVerified,
+      createdAt: user.createdAt,
+    };
+  }
+
   async verifyGoogleIdToken(
     idToken: string,
     deviceId: string,
