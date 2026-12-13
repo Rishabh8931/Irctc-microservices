@@ -74,25 +74,7 @@ export default function LoginPage() {
         throw new Error('Google ID token not received');
       }
 
-      const response = await fetch(
-        'http://localhost:4001/api/v1/auth/google',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          credentials: 'include',
-          body: JSON.stringify({ idToken }),
-        }
-      );
-
-      const res = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          res.message || 'Google authentication failed'
-        );
-      }
+      const res = await authApi.googleAuth(idToken);
 
       const user = res.loggedInUser || res.data?.user || res.data;
 

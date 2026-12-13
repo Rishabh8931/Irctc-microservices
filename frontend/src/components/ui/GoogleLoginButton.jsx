@@ -1,28 +1,15 @@
 
 
 import { GoogleLogin } from '@react-oauth/google';
+import { authApi } from '../../api/auth.api';
 
 export function GoogleSignIn() {
-
   const handleSuccess = async (credentialResponse) => {
-
     const idToken = credentialResponse.credential;
 
     if (!idToken) return;
 
-    const response = await fetch(
-      'http://localhost:4001/api/v1/auth/google',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({ idToken }),
-      }
-    );
-
-    const data = await response.json();
+    const data = await authApi.googleAuth(idToken);
 
     console.log(data);
   };
