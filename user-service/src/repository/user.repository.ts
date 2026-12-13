@@ -129,7 +129,7 @@ export class PrismaUserRepository implements UserRepository {
         return await this.prisma.$transaction(async (tx) => {
           // Transaction-scoped locks are released automatically on commit or rollback.
           for (const lockKey of lockKeys) {
-            await tx.$queryRaw`
+            await tx.$executeRaw`
               SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))
             `;
           }

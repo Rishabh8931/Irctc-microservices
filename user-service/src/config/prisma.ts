@@ -17,7 +17,16 @@ export class PrismaService {
     }
 
     const adapter = new PrismaNeon({ connectionString: config.database.url });
-    this.client = globalForPrisma.prismaClient ?? new PrismaClient({ adapter });
+    this.client =
+      globalForPrisma.prismaClient ??
+      new PrismaClient({
+        adapter,
+        // Neon serverless cold-starts can exceed Prisma's 2s default maxWait.
+        transactionOptions: {
+          maxWait: 10_000,
+          timeout: 10_000,
+        },
+      });
 
     if (config.app.nodeEnv !== 'production') {
       globalForPrisma.prismaClient = this.client;
@@ -36,8 +45,11 @@ export class PrismaService {
     return this.client;
   }
 
-  connect(): Promise<void> {
-    return this.client.$connect();
+  async connect(): Promise<void> {
+    await this.client.$connect();
+    // Driver adapters initialize pools lazily; run a lightweight query so Neon wakes up on boot.
+    await this.client.$queryRaw`SELECT 1`;
+    logger.info('Prisma connected');
   }
 
   async disconnect(): Promise<void> {
