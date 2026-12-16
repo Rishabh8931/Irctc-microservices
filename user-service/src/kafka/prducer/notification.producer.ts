@@ -1,6 +1,7 @@
 import {producer, connectProducer} from '../../config/kafka';
 import logger from '../../config/logger';
 import {KAFKA_TOPICS} from '../../../../shared/dist/constants/kafka-topics.js';
+import {kafkaHeaders} from '../../../../shared/dist/utils/requestContext.js';
 
 
 class NotificationProducer {
@@ -23,7 +24,8 @@ class NotificationProducer {
      // pick up the current request's id.
 
 
-     async sendMessage(topic:string, key:string, value:any, headers?:Record<string,string>) {
+
+     async sendMessage(topic:string, key:string, value:any, headers :Record<string, string | Buffer> = kafkaHeaders()){
           try{
                await this.initialize();
                logger.info(`Initializing notification producer for topic: ${topic}`);
