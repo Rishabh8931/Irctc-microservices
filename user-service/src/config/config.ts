@@ -64,6 +64,16 @@ if (emailProvider !== "resend" && emailProvider !== "smtp") {
   throw new Error('EMAIL_PROVIDER must be "resend" or "smtp"');
 }
 
+// Kafka
+const kafkaBrokers = (readOptionalEnv("KAFKA_BROKER") ?? "localhost:9092")
+  .split(",")
+  .map((broker) => broker.trim())
+  .filter(Boolean);
+
+if (kafkaBrokers.length === 0) {
+  throw new Error("KAFKA_BROKER must contain at least one broker");
+}
+
 export const config = Object.freeze({
   app: Object.freeze({
     name: readOptionalEnv("SERVICE_NAME") ?? "irctc-user-service",
@@ -97,6 +107,13 @@ export const config = Object.freeze({
     windowMs: readPositiveInteger("API_RATE_LIMIT_WINDOW_MS", 15 * 60 * 1000),
     maxRequests: readPositiveInteger("API_RATE_LIMIT_MAX_REQUESTS", 100),
   }),
+
+  // Kafka configuration
+  kafka: Object.freeze({
+    brokers: Object.freeze(kafkaBrokers),
+    clientId: readOptionalEnv("KAFKA_CLIENT_ID") ?? "irctc-user-service",
+  }),
+
   otp: Object.freeze({
     hmacSecret: readOptionalEnv("HMAC_SECRET"),
     rateLimitMaxRequests: readPositiveInteger("OTP_RATE_LIMIT_MAX_REQUESTS", 5),
