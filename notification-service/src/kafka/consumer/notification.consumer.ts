@@ -3,7 +3,7 @@ import {
   kafkaHeaders,
   requestIdFromKafka,
   runWithRequestId,
-} from '../../../../shared/dist/utils/requestContext.js';
+} from '../../../../shared/dist/messaging/request-context.js';
 import { config } from '../../config/config.ts';
 import {
   consumer,

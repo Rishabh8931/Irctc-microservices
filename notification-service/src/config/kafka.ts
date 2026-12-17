@@ -1,5 +1,5 @@
-import Kafka from 'kafkajs';
 import { KAFKA_TOPICS } from '../../../shared/dist/constants/kafka-topics.js';
+import { createKafkaClient } from '../../../shared/dist/messaging/kafka.js';
 import { config } from './config.ts';
 import logger from './logger.ts';
 
@@ -10,15 +10,9 @@ export const NOTIFICATION_TOPICS = [
   KAFKA_TOPICS.PAYMENT_EMAIL,
 ] as const;
 
-export const kafka = new Kafka.Kafka({
+export const kafka = createKafkaClient({
   clientId: config.kafka.clientId,
-  brokers: [...config.kafka.brokers],
-  logLevel: Kafka.logLevel.INFO,
-  retry: {
-    initialRetryTime: 300,
-    retries: 8,
-    maxRetryTime: 30_000,
-  },
+  brokers: config.kafka.brokers,
 });
 
 export const consumer = kafka.consumer({

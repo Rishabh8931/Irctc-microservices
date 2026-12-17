@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { User } from '../src/generated/prisma/client.ts';
 import { AuthService } from '../src/services/auth.service.ts';
 import type { UserRepository } from '../src/repository/user.repository.ts';
-import { UnauthorizedError } from '../src/utils/errors.ts';
+import { UnauthorizedError } from '../../shared/dist/http/errors.js';
 
 const user: User = {
   id: 'user-123',
@@ -91,8 +91,12 @@ function createAuthService(
         return true;
       },
     },
-    async sendOtpEmail() {},
-    async sendWelcomeEmail() {},
+    notificationProducer: {
+      async initialize() {},
+      async sendMessage() { return []; },
+      async sendOtpEmail() { return []; },
+      async sendWelcomeEmail() { return []; },
+    } as never,
   });
 
   return {

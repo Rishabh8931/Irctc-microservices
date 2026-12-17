@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import express, { type ErrorRequestHandler, type Express } from 'express';
 import { z } from 'zod';
-import { ApiResponse } from '../src/utils/api-response.ts';
-import { createErrorHandler } from '../src/middleware/error-handler.middleware.ts';
+import { ApiResponse } from '../../shared/dist/http/api-response.js';
+import { createErrorHandler } from '../../shared/dist/http/middleware.js';
 import {
   AppError,
   ConflictError,
   InternalServerError,
-} from '../src/utils/errors.ts';
+} from '../../shared/dist/http/errors.js';
 
 async function withServer<T>(
   app: Express,

@@ -1,17 +1,11 @@
-import Kafka from 'kafkajs';
-import {config} from './config';
-import logger from './logger';
+import { createKafkaClient } from '../../../shared/dist/messaging/kafka.js';
+import { config } from './config.ts';
+import logger from './logger.ts';
 
- export const kafka = new Kafka.Kafka({
-    clientId: config.kafka.clientId,
-    brokers: [...config.kafka.brokers], 
-    logLevel: Kafka.logLevel.INFO,
-    retry :  {
-        initialRetryTime: 300,
-        retries: 8,
-        maxRetryTime: 30000,
-    }
-})
+export const kafka = createKafkaClient({
+  clientId: config.kafka.clientId,
+  brokers: config.kafka.brokers,
+});
 
 
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { test } from 'node:test';
 import { OtpGenerator, type OtpRedisStore } from '../src/utils/otp.ts';
-import { AppErrors, TooManyRequestsError } from '../src/utils/errors.ts';
+import { AppErrors, TooManyRequestsError } from '../../shared/dist/http/errors.js';
 import type { PendingRegistrationMetadata } from '../src/types/auth.ts';
 
 class MemoryOtpStore implements OtpRedisStore {

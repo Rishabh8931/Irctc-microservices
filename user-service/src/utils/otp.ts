@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { config } from '../config/config.ts';
 import { redisService } from '../config/redis.ts';
 import type { PendingRegistrationMetadata } from '../types/auth.ts';
-import { AppErrors, TooManyRequestsError } from './errors.ts';
+import { AppErrors, TooManyRequestsError } from '../../../shared/dist/http/errors.js';
 
 export interface OtpRedisStore {
   eval(

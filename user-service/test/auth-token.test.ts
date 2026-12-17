@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AuthTokenService } from '../src/utils/auth.ts';
-import { UnauthorizedError } from '../src/utils/errors.ts';
+import { UnauthorizedError } from '../../shared/dist/http/errors.js';
 
 const tokens = new AuthTokenService({
   accessTokenSecret: 'access-token-secret-that-is-at-least-32-characters',

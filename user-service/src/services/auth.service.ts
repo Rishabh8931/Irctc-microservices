@@ -1,4 +1,8 @@
-import { AppErrors, ForbiddenError } from "../utils/errors.ts";
+import {
+  AppErrors,
+  ForbiddenError,
+  UnauthorizedError,
+} from '../../../shared/dist/http/errors.js';
 import { OAuth2Client } from "google-auth-library";
 import type { User } from "../generated/prisma/client.ts";
 import type { UserType } from "../utils/validations/user.validation.ts";
@@ -14,9 +18,8 @@ import type {
 } from "../types/auth.ts";
 import type { AuthTokenService } from "../utils/auth.ts";
 import type { RedisService } from "../config/redis.ts";
-import type { notificationProducer } from '../kafka/prducer/notification.producer.ts';
+import type { notificationProducer } from '../kafka/producer/notification.producer.ts';
 import { config } from "../config/config.ts";
-import { UnauthorizedError } from "../utils/errors.ts";
 
 export type { PendingRegistrationMetadata } from "../types/auth.ts";
 

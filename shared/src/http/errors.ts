@@ -70,13 +70,21 @@ export class ConflictError extends AppError {
 }
 
 export class ValidationError extends AppError {
-  constructor(message = 'Request validation failed', code = 'VALIDATION_ERROR', options: AppErrorOptions = {}) {
+  constructor(
+    message = 'Request validation failed',
+    code = 'VALIDATION_ERROR',
+    options: AppErrorOptions = {},
+  ) {
     super(message, 422, code, options);
   }
 }
 
 export class TooManyRequestsError extends AppError {
-  constructor(message = 'Too many requests', code = 'RATE_LIMIT_EXCEEDED', options: AppErrorOptions = {}) {
+  constructor(
+    message = 'Too many requests',
+    code = 'RATE_LIMIT_EXCEEDED',
+    options: AppErrorOptions = {},
+  ) {
     super(message, 429, code, options);
   }
 }
@@ -92,3 +100,4 @@ export class InternalServerError extends AppError {
 }
 
 export { AppError as AppErrors };
+

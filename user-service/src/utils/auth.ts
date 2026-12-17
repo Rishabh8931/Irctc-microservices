@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { config } from '../config/config.ts';
-import { UnauthorizedError } from './errors.ts';
+import { UnauthorizedError } from '../../../shared/dist/http/errors.js';
 
 const MIN_SECRET_LENGTH = 32;
 const TOKEN_ISSUER = 'irctc-user-service';

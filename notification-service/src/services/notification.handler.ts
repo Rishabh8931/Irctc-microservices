@@ -3,6 +3,7 @@ import {
   DLQ_MAX_RETRIES,
   KAFKA_TOPICS,
 } from '../../../shared/dist/constants/kafka-topics.js';
+import type { DlqEnvelope } from '../../../shared/dist/events/notification.events.js';
 import logger from '../config/logger.ts';
 import {
   createBookingEmail,
@@ -11,6 +12,8 @@ import {
   createWelcomeEmail,
 } from '../templates/email.templates.ts';
 import type { SendEmailOptions } from './email.service.ts';
+
+export type DlqMessage = DlqEnvelope;
 
 const otpEmailSchema = z.object({
   email: z.string().email(),
@@ -53,17 +56,6 @@ const paymentEmailSchema = z.object({
   html: z.string().optional(),
   text: z.string().optional(),
 });
-
-export interface DlqMessage {
-  originalTopic: string;
-  partition: number;
-  offset: string;
-  key: string | null;
-  attempts: number;
-  error: string;
-  failedAt: string;
-  payload: string | null;
-}
 
 export interface IncomingKafkaMessage {
   topic: string;

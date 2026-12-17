@@ -1,32 +1,13 @@
+import type {
+  BookingEmailEvent,
+  PaymentEmailEvent,
+} from '../../../shared/dist/events/notification.events.js';
 import type { SendEmailOptions } from '../services/email.service.ts';
 
 export type EmailTemplate = Pick<SendEmailOptions, 'subject' | 'html' | 'text'>;
 
-export interface BookingEmailPayload {
-  email: string;
-  bookingId?: string;
-  pnr?: string;
-  status?: string;
-  trainName?: string;
-  trainNumber?: string;
-  travelDate?: string;
-  totalAmount?: number | string;
-  subject?: string;
-  html?: string;
-  text?: string;
-}
-
-export interface PaymentEmailPayload {
-  email: string;
-  paymentId?: string;
-  bookingId?: string;
-  amount?: number | string;
-  currency?: string;
-  status?: string;
-  subject?: string;
-  html?: string;
-  text?: string;
-}
+export type BookingEmailPayload = BookingEmailEvent;
+export type PaymentEmailPayload = PaymentEmailEvent;
 
 export function escapeHtml(value: string): string {
   const entities: Record<string, string> = {

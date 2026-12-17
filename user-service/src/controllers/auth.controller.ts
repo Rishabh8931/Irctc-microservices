@@ -1,9 +1,9 @@
 import type { RequestHandler } from 'express';
 import { config } from '../config/config.ts';
 import type { AuthService } from '../services/auth.service.ts';
-import { ApiResponse } from '../utils/api-response.ts';
-import asyncHandler from '../utils/asyncHandler.ts';
-import { ForbiddenError, UnauthorizedError } from '../utils/errors.ts';
+import { ApiResponse } from '../../../shared/dist/http/api-response.js';
+import asyncHandler from '../../../shared/dist/http/async-handler.js';
+import { ForbiddenError, UnauthorizedError } from '../../../shared/dist/http/errors.js';
 import {
   otpVerificationSchema,
   registrationValidationSchema,

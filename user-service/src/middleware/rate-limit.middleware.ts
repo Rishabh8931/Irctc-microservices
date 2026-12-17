@@ -1,6 +1,6 @@
 import rateLimit from 'express-rate-limit';
 import { config } from '../config/config.ts';
-import { ApiResponse } from '../utils/api-response.ts';
+import { ApiResponse } from '../../../shared/dist/http/api-response.js';
 
 export const apiLimiter = rateLimit({
   windowMs: config.apiRateLimit.windowMs,

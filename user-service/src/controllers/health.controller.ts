@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express';
-import { ApiResponse } from '../utils/api-response.ts';
+import { ApiResponse } from '../../../shared/dist/http/api-response.js';
 
 export const getHealth: RequestHandler = (_req, res) => {
   res.status(200).json(

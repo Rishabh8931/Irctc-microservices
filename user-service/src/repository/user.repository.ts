@@ -4,7 +4,7 @@ import {
   ConflictError,
   UnauthorizedError,
   ValidationError,
-} from '../utils/errors.ts';
+} from '../../../shared/dist/http/errors.js';
 import type { UserType } from '../utils/validations/user.validation.ts';
 
 export type CreateUserData = Omit<UserType, 'password'> & {

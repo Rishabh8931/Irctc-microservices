@@ -1,9 +1,12 @@
-import { ZodError } from 'zod';
-import type { ErrorRequestHandler } from 'express';
-import { config } from '../config/config.ts';
-import logger from '../config/logger.ts';
-import { ApiResponse } from '../utils/api-response.ts';
-import { AppError } from '../utils/errors.ts';
+import type { ErrorRequestHandler, RequestHandler } from 'express';
+import { ApiResponse } from './api-response.js';
+import { AppError, NotFoundError } from './errors.js';
+
+export interface HttpLogger {
+  log(level: string, message: string, meta?: Record<string, unknown>): unknown;
+  info(message: string, meta?: Record<string, unknown>): unknown;
+  error(message: string, meta?: Record<string, unknown>): unknown;
+}
 
 interface NormalizedError {
   statusCode: number;
@@ -32,8 +35,8 @@ const statusMessages: Readonly<Record<number, string>> = {
   429: 'Too many requests',
 };
 
-function isObject(error: unknown): error is Record<string, unknown> {
-  return typeof error === 'object' && error !== null;
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
 }
 
 function readProperty(error: unknown, key: string): unknown {
@@ -48,11 +51,15 @@ function readProperty(error: unknown, key: string): unknown {
   }
 }
 
+function isZodError(error: unknown): error is Error {
+  return error instanceof Error && error.name === 'ZodError';
+}
+
 function getStatusCode(error: unknown): number {
   if (error instanceof AppError) {
     return error.statusCode;
   }
-  if (error instanceof ZodError) {
+  if (isZodError(error)) {
     return 422;
   }
   if (readProperty(error, 'code') === 'P2002') {
@@ -68,6 +75,14 @@ function getStatusCode(error: unknown): number {
     : 500;
 }
 
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+
+  return 'Internal server error';
+}
+
 function normalizeError(error: unknown, environment: string): NormalizedError {
   const statusCode = getStatusCode(error);
 
@@ -75,13 +90,14 @@ function normalizeError(error: unknown, environment: string): NormalizedError {
     return {
       statusCode,
       code: error.code,
-      message: statusCode >= 500 && environment === 'production'
-        ? 'Internal server error'
-        : error.message,
+      message:
+        statusCode >= 500 && environment === 'production'
+          ? 'Internal server error'
+          : error.message,
     };
   }
 
-  if (error instanceof ZodError) {
+  if (isZodError(error)) {
     return {
       statusCode,
       code: 'VALIDATION_ERROR',
@@ -106,24 +122,20 @@ function normalizeError(error: unknown, environment: string): NormalizedError {
   }
 
   const statusMessage = statusMessages[statusCode];
-  const message = statusCode >= 500
-    ? environment === 'production' ? 'Internal server error' : getErrorMessage(error)
-    : statusMessage ?? 'Request failed';
+  const message =
+    statusCode >= 500
+      ? environment === 'production'
+        ? 'Internal server error'
+        : getErrorMessage(error)
+      : statusMessage ?? 'Request failed';
 
   return {
     statusCode,
-    code: statusCodes[statusCode] ??
+    code:
+      statusCodes[statusCode] ??
       (statusCode >= 500 ? 'INTERNAL_SERVER_ERROR' : 'REQUEST_ERROR'),
     message,
   };
-}
-
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-
-  return 'Internal server error';
 }
 
 function redactSensitiveText(value: string): string {
@@ -149,16 +161,16 @@ function safeString(value: unknown): string {
 
 function getErrorDetails(error: unknown): Record<string, unknown> {
   try {
-    if (error instanceof ZodError) {
+    if (isZodError(error)) {
       return {
         name: error.name,
         message: 'Request validation failed',
         stack: error.stack
           ? error.stack
-            .split('\n')
-            .filter((line) => /^\s+at\s/.test(line))
-            .map(redactSensitiveText)
-            .join('\n')
+              .split('\n')
+              .filter((line) => /^\s+at\s/.test(line))
+              .map(redactSensitiveText)
+              .join('\n')
           : undefined,
       };
     }
@@ -169,15 +181,16 @@ function getErrorDetails(error: unknown): Record<string, unknown> {
         name: error.name,
         message: redactSensitiveText(error.message),
         stack: error.stack ? redactSensitiveText(error.stack) : undefined,
-        cause: cause === undefined
-          ? undefined
-          : cause instanceof Error
-            ? {
-              name: cause.name,
-              message: redactSensitiveText(cause.message),
-              stack: cause.stack ? redactSensitiveText(cause.stack) : undefined,
-            }
-            : redactSensitiveText(safeString(cause)),
+        cause:
+          cause === undefined
+            ? undefined
+            : cause instanceof Error
+              ? {
+                  name: cause.name,
+                  message: redactSensitiveText(cause.message),
+                  stack: cause.stack ? redactSensitiveText(cause.stack) : undefined,
+                }
+              : redactSensitiveText(safeString(cause)),
       };
     }
 
@@ -206,7 +219,33 @@ function getRequestContext(req: Parameters<ErrorRequestHandler>[1]) {
   }
 }
 
-export function createErrorHandler(environment = config.app.nodeEnv): ErrorRequestHandler {
+export const notFoundHandler: RequestHandler = (_req, _res, next) => {
+  next(new NotFoundError('Route not found'));
+};
+
+export function createRequestLogger(logger: HttpLogger): RequestHandler {
+  return (req, res, next) => {
+    const start = Date.now();
+
+    res.on('finish', () => {
+      const routePath = req.route?.path;
+
+      logger.info('Request completed', {
+        method: req.method,
+        path: typeof routePath === 'string' ? routePath : '/',
+        statusCode: res.statusCode,
+        durationMs: Date.now() - start,
+      });
+    });
+
+    next();
+  };
+}
+
+export function createErrorHandler(
+  environment: string,
+  logger?: HttpLogger,
+): ErrorRequestHandler {
   return (error, req, res, next) => {
     if (res.headersSent) {
       next(error);
@@ -216,11 +255,10 @@ export function createErrorHandler(environment = config.app.nodeEnv): ErrorReque
     try {
       const normalized = normalizeError(error, environment);
       const errorDetails = getErrorDetails(error);
-      const errorName = typeof errorDetails.name === 'string'
-        ? errorDetails.name
-        : 'UnknownError';
+      const errorName =
+        typeof errorDetails.name === 'string' ? errorDetails.name : 'UnknownError';
 
-      logger.log(normalized.statusCode >= 500 ? 'error' : 'warn', 'Request failed', {
+      logger?.log(normalized.statusCode >= 500 ? 'error' : 'warn', 'Request failed', {
         ...getRequestContext(req),
         errorName,
         errorCode: normalized.code,
@@ -233,7 +271,7 @@ export function createErrorHandler(environment = config.app.nodeEnv): ErrorReque
         .json(ApiResponse.fail(normalized.message, normalized.code));
     } catch (handlerError) {
       try {
-        logger.error('Error handler failed', {
+        logger?.error('Error handler failed', {
           ...getRequestContext(req),
           error: getErrorDetails(handlerError),
         });
@@ -253,6 +291,3 @@ export function createErrorHandler(environment = config.app.nodeEnv): ErrorReque
   };
 }
 
-const errorHandler = createErrorHandler();
-
-export default errorHandler;
