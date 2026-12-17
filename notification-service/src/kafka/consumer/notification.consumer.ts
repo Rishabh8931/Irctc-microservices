@@ -18,6 +18,7 @@ import {
   type DlqMessage,
 } from '../../services/notification.handler.ts';
 
+// Publishes unprocessable or retry-exhausted messages to `dlq.notification-service` with the active correlation header.
 async function publishToDlq(dlqMessage: DlqMessage): Promise<void> {
   await dlqProducer.send({
     topic: KAFKA_TOPICS.DLQ_NOTIFICATION,
@@ -32,6 +33,7 @@ async function publishToDlq(dlqMessage: DlqMessage): Promise<void> {
   });
 }
 
+// Manages Kafka consumer lifecycle, topic subscription, correlation ID restoration, and message delegation.
 export class NotificationConsumer {
   private readonly handler: NotificationHandler;
   private isRunning = false;
@@ -50,6 +52,7 @@ export class NotificationConsumer {
     return this.isRunning;
   }
 
+  // Connects consumer + DLQ producer, ensures topics exist, and begins polling messages.
   async start(): Promise<void> {
     if (this.isRunning) {
       return;
@@ -63,6 +66,7 @@ export class NotificationConsumer {
       fromBeginning: false,
     });
 
+    // Process each incoming Kafka message inside AsyncLocalStorage so logs & DLQ keep the producer's x-request-id.
     await consumer.run({
       eachMessage: async ({ topic, partition, message, heartbeat }) => {
         const requestId = requestIdFromKafka(message);
@@ -87,6 +91,7 @@ export class NotificationConsumer {
     });
   }
 
+  // Gracefully disconnects both the Kafka consumer and DLQ producer on shutdown.
   async stop(): Promise<void> {
     await Promise.allSettled([consumer.disconnect(), dlqProducer.disconnect()]);
     this.isRunning = false;
@@ -94,5 +99,6 @@ export class NotificationConsumer {
   }
 }
 
+// Default singleton consumer instance started by server.ts.
 export const notificationConsumer = new NotificationConsumer();
 

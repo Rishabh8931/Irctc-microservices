@@ -3,6 +3,7 @@ import { config } from './config/config.ts';
 import logger from './config/logger.ts';
 import { notificationConsumer } from './kafka/consumer/notification.consumer.ts';
 
+// Lightweight HTTP server exposing GET /health so Docker/orchestrators can probe consumer readiness.
 function createHealthServer(): http.Server {
   return http.createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/health') {
@@ -22,16 +23,19 @@ function createHealthServer(): http.Server {
   });
 }
 
+// Boots the Kafka consumer, starts the /health HTTP endpoint, and wires SIGINT/SIGTERM graceful shutdown.
 const startServer = async (): Promise<void> => {
   const server = createHealthServer();
 
   try {
+    // Connect to Kafka and start consuming messages before accepting healthy probes.
     await notificationConsumer.start();
 
     server.listen(config.app.port, () => {
       logger.info('Notification service listening', { port: config.app.port });
     });
 
+    // Guard against duplicate shutdown signals triggering stop() multiple times.
     let isShuttingDown = false;
     const shutdown = (signal: NodeJS.Signals): void => {
       if (isShuttingDown) {

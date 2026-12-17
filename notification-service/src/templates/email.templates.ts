@@ -9,6 +9,7 @@ export type EmailTemplate = Pick<SendEmailOptions, 'subject' | 'html' | 'text'>;
 export type BookingEmailPayload = BookingEmailEvent;
 export type PaymentEmailPayload = PaymentEmailEvent;
 
+// Escapes user-supplied strings so dynamic values cannot inject raw HTML into email bodies.
 export function escapeHtml(value: string): string {
   const entities: Record<string, string> = {
     '&': '&amp;',
@@ -21,6 +22,7 @@ export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => entities[character]);
 }
 
+// Builds subject, HTML, and plain-text content for registration OTP emails.
 export function createOtpVerificationEmail(otp: string, ttlMinutes = 5): EmailTemplate {
   const expiryLine = `This code expires in ${ttlMinutes} minute${ttlMinutes === 1 ? '' : 's'}.`;
 
@@ -40,6 +42,7 @@ export function createOtpVerificationEmail(otp: string, ttlMinutes = 5): EmailTe
   };
 }
 
+// Builds subject, HTML, and plain-text content for post-verification welcome emails.
 export function createWelcomeEmail(name?: string): EmailTemplate {
   const trimmedName = name?.trim();
   const greeting = trimmedName ? `Welcome, ${trimmedName}!` : 'Welcome!';
@@ -58,6 +61,7 @@ export function createWelcomeEmail(name?: string): EmailTemplate {
   };
 }
 
+// Builds booking status/confirmation emails; uses custom subject/body if the producer supplied them.
 export function createBookingEmail(payload: BookingEmailPayload): EmailTemplate {
   if (payload.subject && (payload.html || payload.text)) {
     return {
@@ -101,6 +105,7 @@ export function createBookingEmail(payload: BookingEmailPayload): EmailTemplate 
   };
 }
 
+// Builds payment receipt/failure emails; uses custom subject/body if the producer supplied them.
 export function createPaymentEmail(payload: PaymentEmailPayload): EmailTemplate {
   if (payload.subject && (payload.html || payload.text)) {
     return {

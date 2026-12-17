@@ -11,10 +11,13 @@ export interface SendEmailOptions {
   text?: string;
 }
 
+// Lazily initialized transport clients reused across email sends (module-level singletons).
 let resendClient: Resend | undefined;
 let smtpTransporter: Transporter | undefined;
 
+// Sends an email via the configured provider ('smtp' with Nodemailer, or 'resend' API).
 export async function sendEmail({ to, subject, html, text }: SendEmailOptions): Promise<unknown> {
+  // Branch 1: SMTP delivery via Nodemailer.
   if (config.email.provider === 'smtp') {
     const {
       smtpHost: host,
@@ -55,6 +58,7 @@ export async function sendEmail({ to, subject, html, text }: SendEmailOptions): 
     return info;
   }
 
+  // Branch 2: API-based delivery via Resend.
   const { resendApiKey: apiKey, resendFromAddress: from } = config.email;
 
   if (!apiKey) {

@@ -15,6 +15,7 @@ import type { SendEmailOptions } from './email.service.ts';
 
 export type DlqMessage = DlqEnvelope;
 
+// Runtime Zod schemas validating incoming Kafka JSON payloads for each notification topic.
 const otpEmailSchema = z.object({
   email: z.string().email(),
   otp: z.string().min(1),
@@ -74,6 +75,7 @@ export interface NotificationHandlerDependencies {
   sleep?: (ms: number) => Promise<void>;
 }
 
+// Marks malformed/invalid payloads so handleMessage skips retries and routes straight to the DLQ.
 class NonRetryableMessageError extends Error {
   constructor(message: string) {
     super(message);
@@ -85,6 +87,7 @@ function defaultSleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// Validates a parsed Kafka payload against its topic schema and renders the matching email template.
 function buildEmailFromTopic(topic: string, parsedPayload: unknown): SendEmailOptions {
   switch (topic) {
     case KAFKA_TOPICS.OTP_EMAIL: {
@@ -148,6 +151,7 @@ function buildEmailFromTopic(topic: string, parsedPayload: unknown): SendEmailOp
   }
 }
 
+// Processes individual Kafka messages: validates payload, retries transient email failures, and routes failed messages to DLQ.
 export class NotificationHandler {
   private readonly sendEmail: NotificationHandlerDependencies['sendEmail'];
   private readonly sendToDlq: NotificationHandlerDependencies['sendToDlq'];
@@ -166,13 +170,15 @@ export class NotificationHandler {
   async handleMessage(input: IncomingKafkaMessage): Promise<void> {
     let emailOptions: SendEmailOptions;
 
+    // Step 1: Parse JSON and validate against the topic schema; invalid/poison messages go straight to DLQ.
     try {
       if (!input.value) {
         throw new NonRetryableMessageError('Kafka message value is empty');
       }
 
       let parsed: unknown;
-      try {
+      // Step 1: Parse JSON and validate against the topic schema; invalid/poison messages go straight to DLQ.
+    try {
         parsed = JSON.parse(input.value);
       } catch (error) {
         throw new NonRetryableMessageError(
@@ -204,9 +210,11 @@ export class NotificationHandler {
       return;
     }
 
+    // Step 2: Attempt email delivery with linear backoff retries (up to maxRetries) for transient provider errors.
     let lastError: unknown;
     for (let attempt = 1; attempt <= this.maxRetries; attempt += 1) {
-      try {
+      // Step 1: Parse JSON and validate against the topic schema; invalid/poison messages go straight to DLQ.
+    try {
         await this.sendEmail(emailOptions);
         logger.info('Processed notification message', {
           topic: input.topic,
@@ -240,6 +248,7 @@ export class NotificationHandler {
       }
     }
 
+    // Step 3: All retries exhausted — publish failure details and original payload to the DLQ.
     const errorMessage =
       lastError instanceof Error ? lastError.message : String(lastError);
 
