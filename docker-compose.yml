@@ -29,6 +29,7 @@ services:
     image: confluentinc/cp-zookeeper:7.7.1
     container_name: auth-zookeeper
     hostname: zookeeper
+    restart: unless-stopped
     ports:
       - "2181:2181"
     environment:
@@ -48,6 +49,7 @@ services:
     image: confluentinc/cp-kafka:7.7.1
     container_name: auth-kafka
     hostname: kafka
+    restart: unless-stopped
     ports:
       - "9092:9092"
       - "9093:9093"
@@ -72,15 +74,23 @@ services:
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
     volumes:
       - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "bash", "-c", "kafka-broker-api-versions --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
 
   
   kafka-ui:
     image: provectuslabs/kafka-ui:latest
     container_name: auth-kafka-ui
+    restart: unless-stopped
     ports:
       - "8080:8080"
     depends_on:
-      - kafka
+      kafka:
+        condition: service_healthy
     environment:
       KAFKA_CLUSTERS_0_NAME: auth-cluster
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092

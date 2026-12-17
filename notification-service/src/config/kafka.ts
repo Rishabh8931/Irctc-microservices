@@ -34,18 +34,21 @@ export async function ensureNotificationTopics(): Promise<void> {
   await admin.connect();
 
   try {
-    const topicsToCreate = [...NOTIFICATION_TOPICS, KAFKA_TOPICS.DLQ_NOTIFICATION].map(
-      (topic) => ({
+    const existingTopics = new Set(await admin.listTopics());
+    const topicsToCreate = [...NOTIFICATION_TOPICS, KAFKA_TOPICS.DLQ_NOTIFICATION]
+      .filter((topic) => !existingTopics.has(topic))
+      .map((topic) => ({
         topic,
         numPartitions: 1,
         replicationFactor: 1,
-      }),
-    );
+      }));
 
-    await admin.createTopics({
-      topics: topicsToCreate,
-      waitForLeaders: true,
-    });
+    if (topicsToCreate.length > 0) {
+      await admin.createTopics({
+        topics: topicsToCreate,
+        waitForLeaders: true,
+      });
+    }
   } catch (error) {
     logger.warn('Topic pre-creation check failed; relying on broker auto-creation', {
       error: error instanceof Error ? error.message : String(error),

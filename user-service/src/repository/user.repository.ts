@@ -12,13 +12,18 @@ export type CreateUserData = Omit<UserType, 'password'> & {
   emailVerified?: boolean;
 };
 
+export type AuthProviderResult = {
+  user: User;
+  isNewUser: boolean;
+};
+
 export interface UserRepository {
   create(data: CreateUserData): Promise<User>;
   findById(id: string): Promise<User | null>;
   findByEmail(email: string): Promise<User | null>;
   updatePassword(id: string, passwordHash: string): Promise<User>;
   markEmailVerified(id: string): Promise<User>;
-  authProviderRepo(googleUser: GoogleUser): Promise<User>;
+  authProviderRepo(googleUser: GoogleUser): Promise<AuthProviderResult>;
 }
 
 function normalizeEmail(email: string): string {
@@ -98,7 +103,7 @@ export class PrismaUserRepository implements UserRepository {
     });
   }
 
-  async authProviderRepo(googleUser: GoogleUser): Promise<User> {
+  async authProviderRepo(googleUser: GoogleUser): Promise<AuthProviderResult> {
     // Only a verified provider email is safe to use when linking accounts.
     if (!googleUser.emailIsVerified) {
       throw new UnauthorizedError(
@@ -145,7 +150,7 @@ export class PrismaUserRepository implements UserRepository {
             include: { user: true },
           });
           if (existingIdentity) {
-            return existingIdentity.user;
+            return { user: existingIdentity.user, isNewUser: false };
           }
 
           // Match email without case sensitivity; fetch two rows to detect
@@ -181,7 +186,7 @@ export class PrismaUserRepository implements UserRepository {
               );
             }
 
-            return tx.user.update({
+            const updatedUser = await tx.user.update({
               where: { id: existingUser.id },
               data: {
                 emailVerified: true,
@@ -194,6 +199,7 @@ export class PrismaUserRepository implements UserRepository {
                 },
               },
             });
+            return { user: updatedUser, isNewUser: false };
           }
 
           const firstName = googleUser.firstName?.trim();
@@ -207,7 +213,7 @@ export class PrismaUserRepository implements UserRepository {
 
           // Both records are created together so a failure cannot leave an
           // unlinked user or a provider row without its user.
-          return tx.user.create({
+          const createdUser = await tx.user.create({
             data: {
               email,
               firstName,
@@ -221,6 +227,7 @@ export class PrismaUserRepository implements UserRepository {
               },
             },
           });
+          return { user: createdUser, isNewUser: true };
         });
       } catch (error) {
         // Advisory locks coordinate Google sign-ins; this handles competing
@@ -240,7 +247,7 @@ export class PrismaUserRepository implements UserRepository {
           include: { user: true },
         });
         if (winner) {
-          return winner.user;
+          return { user: winner.user, isNewUser: false };
         }
 
         if (attempt === 1) {

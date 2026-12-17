@@ -47,7 +47,7 @@ function createUserRepository(
       return user;
     },
     async authProviderRepo() {
-      return user;
+      return { user, isNewUser: false };
     },
   };
 }

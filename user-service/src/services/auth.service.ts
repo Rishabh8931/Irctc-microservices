@@ -20,6 +20,7 @@ import type { AuthTokenService } from "../utils/auth.ts";
 import type { RedisService } from "../config/redis.ts";
 import type { notificationProducer } from '../kafka/producer/notification.producer.ts';
 import { config } from "../config/config.ts";
+import logger from "../config/logger.ts";
 
 export type { PendingRegistrationMetadata } from "../types/auth.ts";
 
@@ -338,7 +339,23 @@ private readonly notificationProducer: AuthServiceDependencies["notificationProd
     providerId: payload.sub,
     };
 
-    const user = await this.userRepository.authProviderRepo(googleUser);
+    const { user, isNewUser } =
+      await this.userRepository.authProviderRepo(googleUser);
+
+    if (isNewUser) {
+      try {
+        await this.notificationProducer.sendWelcomeEmail(
+          user.email,
+          user.firstName,
+        );
+      } catch (error) {
+        logger.warn("Failed to publish welcome email for Google sign-up", {
+          userId: user.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+
     return this.createSession(user, deviceId);
   }
 }

@@ -206,13 +206,19 @@ function getErrorDetails(error: unknown): Record<string, unknown> {
   }
 }
 
+function resolveRoutePath(req: Parameters<ErrorRequestHandler>[1]): string {
+  const routePath = req.route?.path;
+  if (typeof routePath === 'string') {
+    return `${req.baseUrl ?? ''}${routePath}` || '/';
+  }
+  return req.path || '/';
+}
+
 function getRequestContext(req: Parameters<ErrorRequestHandler>[1]) {
   try {
-    const routePath = req.route?.path;
-
     return {
       method: req.method,
-      path: typeof routePath === 'string' ? routePath : '/',
+      path: resolveRoutePath(req),
     };
   } catch {
     return { method: 'unknown', path: '/' };
@@ -228,11 +234,9 @@ export function createRequestLogger(logger: HttpLogger): RequestHandler {
     const start = Date.now();
 
     res.on('finish', () => {
-      const routePath = req.route?.path;
-
       logger.info('Request completed', {
         method: req.method,
-        path: typeof routePath === 'string' ? routePath : '/',
+        path: resolveRoutePath(req as Parameters<ErrorRequestHandler>[1]),
         statusCode: res.statusCode,
         durationMs: Date.now() - start,
       });
