@@ -5,6 +5,7 @@ import express from 'express';
 import helmet from 'helmet';
 import hpp from 'hpp';
 import { config } from './config/config.ts';
+import { requestContextMiddleware } from '../../shared/dist/utils/requestContext.js';
 import errorHandler from './middleware/error-handler.middleware.ts';
 import notFound from './middleware/not-found.middleware.ts';
 import { apiLimiter } from './middleware/rate-limit.middleware.ts';
@@ -30,6 +31,7 @@ app.use(cors({
 }));
 app.use(hpp());
 app.use(compression());
+app.use(requestContextMiddleware);
 app.use(reqLogger);
 app.use(express.json({ limit: config.app.requestBodyLimit }));
 app.use(express.urlencoded({ extended: false, limit: config.app.requestBodyLimit }));

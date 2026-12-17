@@ -5,7 +5,8 @@ import { AuthController } from '../controllers/auth.controller.ts';
 import { PrismaUserRepository } from '../repository/user.repository.ts';
 import { AuthService } from '../services/auth.service.ts';
 import { AuthTokenService } from '../utils/auth.ts';
-import { sendOtpEmail, sendWelcomeEmail } from '../utils/email.ts';
+import { notificationProducer } from '../kafka/prducer/notification.producer.ts';
+import { sendWelcomeEmail } from '../utils/email.ts';
 import { OtpGenerator } from '../utils/otp.ts';
 import { PasswordService } from '../utils/password.ts';
 
@@ -16,7 +17,8 @@ const authService = new AuthService({
   otpGenerator: new OtpGenerator(),
   authTokenService: new AuthTokenService(),
   redis: redisService,
-  sendOtpEmail,
+  sendOtpEmail: (email, otp, ttlMinutes) =>
+    notificationProducer.sendOtpEmail(email, otp, ttlMinutes),
   sendWelcomeEmail,
 });
 const authController = new AuthController(authService);

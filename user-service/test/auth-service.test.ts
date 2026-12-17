@@ -80,3 +80,88 @@ test('creates the user with verified email and the pending password hash after O
     name: pendingRegistration.firstName,
   });
 });
+
+test('sendOtp forwards email, otp, and ttlMinutes to sendOtpEmail', async () => {
+  let sentArgs: { email: string; otp: string; ttlMinutes?: number } | undefined;
+  const user: User = {
+    id: 'user-1',
+    firstName: pendingRegistration.firstName,
+    lastName: pendingRegistration.lastName,
+    email: pendingRegistration.email,
+    password: pendingRegistration.passwordHash,
+    emailVerified: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  const userRepository: UserRepository = {
+    async create() {
+      return user;
+    },
+    async findById() {
+      return null;
+    },
+    async findByEmail() {
+      return null;
+    },
+    async updatePassword() {
+      return user;
+    },
+    async markEmailVerified() {
+      return user;
+    },
+    async authProviderRepo() {
+      return user;
+    },
+  };
+  const authService = new AuthService({
+    userRepository,
+    passwordService: {
+      async hashPassword(password) {
+        return `hashed:${password}`;
+      },
+      async verifyPassword() {
+        return true;
+      },
+    },
+    otpGenerator: {
+      generate: () => '654321',
+      async generateAndStoreOtp() {
+        return { otp: '654321', otpSessionId: 'session-2' };
+      },
+      async verifyOtp() {
+        return pendingRegistration;
+      },
+    },
+    authTokenService: {
+      generateAccessToken: () => 'access',
+      generateRefreshToken: () => 'refresh',
+      verifyAccessToken: () => ({ userId: 'user-1', type: 'access' }),
+      verifyRefreshToken: () => ({ userId: 'user-1', type: 'refresh', jti: 'jti-1' }),
+    },
+    redis: {
+      async storeTokens() {},
+      async get() { return null; },
+      async del() { return 0; },
+      async set() {},
+      async rotateStoredToken() { return true; },
+    },
+    async sendOtpEmail(email, otp, ttlMinutes) {
+      sentArgs = { email, otp, ttlMinutes };
+    },
+    async sendWelcomeEmail() {},
+  });
+
+  const result = await authService.sendOtp({
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    email: 'ada@example.com',
+    password: 'StrongPassword1!',
+  });
+
+  assert.deepEqual(result, { otpSessionId: 'session-2' });
+  assert.deepEqual(sentArgs, {
+    email: 'ada@example.com',
+    otp: '654321',
+    ttlMinutes: 5,
+  });
+});

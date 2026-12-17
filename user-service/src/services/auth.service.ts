@@ -14,9 +14,12 @@ import type {
 } from "../types/auth.ts";
 import type { AuthTokenService } from "../utils/auth.ts";
 import type { RedisService } from "../config/redis.ts";
+import type { notificationProducer } from '../kafka/prducer/notification.producer.ts';
 import { config } from "../config/config.ts";
 import { UnauthorizedError } from "../utils/errors.ts";
+
 export type { PendingRegistrationMetadata } from "../types/auth.ts";
+
 
 const googleOAuthClient = new OAuth2Client();
 
@@ -38,26 +41,24 @@ interface AuthServiceDependencies {
     RedisService,
     "storeTokens" | "get" | "del" | "set" | "rotateStoredToken"
   >;
-  sendOtpEmail: (email: string, otp: string) => Promise<unknown>;
-  sendWelcomeEmail: (email: string, name: string) => Promise<unknown>;
+ notificationProducer: typeof notificationProducer;
 }
 
 export class AuthService {
   private readonly userRepository: UserRepository;
   private readonly passwordService: AuthServiceDependencies["passwordService"];
   private readonly otpGenerator: AuthServiceDependencies["otpGenerator"];
-  private readonly sendOtpEmail: AuthServiceDependencies["sendOtpEmail"];
+private readonly notificationProducer: AuthServiceDependencies["notificationProducer"];
   private readonly authTokenService: AuthServiceDependencies["authTokenService"];
   private readonly redis: AuthServiceDependencies["redis"];
-  private readonly sendWelcomeEmail: AuthServiceDependencies["sendWelcomeEmail"];
+
 
   constructor(dependencies: AuthServiceDependencies) {
     this.userRepository = dependencies.userRepository;
     this.passwordService = dependencies.passwordService;
     this.otpGenerator = dependencies.otpGenerator;
-    this.sendOtpEmail = dependencies.sendOtpEmail;
+    this.notificationProducer = dependencies.notificationProducer;
     this.authTokenService = dependencies.authTokenService;
-    this.sendWelcomeEmail = dependencies.sendWelcomeEmail;
     this.redis = dependencies.redis;
   }
 
@@ -85,8 +86,10 @@ export class AuthService {
     const { otp, otpSessionId } =
       await this.otpGenerator.generateAndStoreOtp(pendingRegistration);
 
+    const ttlMinutes = Math.ceil(config.otp.ttlSeconds / 60);
+
     try {
-      await this.sendOtpEmail(userData.email, otp); // dont change this email, it is used for testing purposes. The email is sent to the user in production.
+      await this.notificationProducer.sendOtpEmail(userData.email, otp, ttlMinutes);
     } catch (error) {
       throw new AppErrors(
         "Unable to send verification code",
@@ -114,7 +117,7 @@ export class AuthService {
     });
 
     try {
-      await this.sendWelcomeEmail(user.email, user.firstName);
+      await this.notificationProducer.sendWelcomeEmail(user.email, user.firstName);
     } catch (error) {
       throw new AppErrors(
         "Account created, but welcome email could not be sent",
