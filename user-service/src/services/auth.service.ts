@@ -1,6 +1,5 @@
 import {
   AppErrors,
-  ForbiddenError,
   UnauthorizedError,
 } from '../../../shared/dist/http/errors.js';
 import { OAuth2Client } from "google-auth-library";
@@ -21,6 +20,7 @@ import type { RedisService } from "../config/redis.ts";
 import type { notificationProducer } from '../kafka/producer/notification.producer.ts';
 import { config } from "../config/config.ts";
 import logger from "../config/logger.ts";
+import { cacheUserProfile, toVerifiedUser } from "../utils/user-cache.ts";
 
 export type { PendingRegistrationMetadata } from "../types/auth.ts";
 
@@ -192,12 +192,8 @@ private readonly notificationProducer: AuthServiceDependencies["notificationProd
       jti,
       config.authTokens.refreshTokenTtlSeconds,
     );
-    const { password: _password, ...safeUser } = user;
-    await this.redis.set(
-      `user:${user.id}`,
-      JSON.stringify(safeUser),
-      config.authTokens.redisUserTtl,
-    );
+    const safeUser = toVerifiedUser(user);
+    await cacheUserProfile(this.redis, safeUser);
 
     return {
       accessToken,
@@ -221,8 +217,8 @@ private readonly notificationProducer: AuthServiceDependencies["notificationProd
     const refreshTokenKey = `refresh:${tokenPayload.userId}:${deviceId}`;
     const storedTokenId = await this.redis.get(refreshTokenKey);
     if (storedTokenId !== tokenPayload.jti) {
-      throw new ForbiddenError(
-       "Session has been expired or refresh token has been revoked",
+      throw new UnauthorizedError(
+        "Session has been expired or refresh token has been revoked",
         "REFRESH_TOKEN_REVOKED",
       );
     }
@@ -261,38 +257,13 @@ private readonly notificationProducer: AuthServiceDependencies["notificationProd
       );
     }
 
+    const profile = toVerifiedUser(user);
+    await cacheUserProfile(this.redis, profile);
+
     return {
       accessToken,
       refreshToken: nextRefreshToken,
-      loggedInUser: {
-        id: user.id,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        email: user.email,
-        emailVerified: user.emailVerified,
-        createdAt: user.createdAt,
-      },
-    };
-  }
-
-  async getProfile(accessToken: string): Promise<VerifiedUser> {
-    const tokenPayload = this.authTokenService.verifyAccessToken(accessToken);
-    const user = await this.userRepository.findById(tokenPayload.userId);
-
-    if (!user || !user.emailVerified) {
-      throw new UnauthorizedError(
-        "Invalid or expired access token",
-        "INVALID_ACCESS_TOKEN",
-      );
-    }
-
-    return {
-      id: user.id,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      email: user.email,
-      emailVerified: user.emailVerified,
-      createdAt: user.createdAt,
+      loggedInUser: profile,
     };
   }
 

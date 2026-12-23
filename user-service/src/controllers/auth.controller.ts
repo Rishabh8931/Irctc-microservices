@@ -17,7 +17,6 @@ export class AuthController {
     | 'verifyOtp'
     | 'login'
     | 'rotateRefreshToken'
-    | 'getProfile'
     | 'verifyGoogleIdToken'
   >;
 
@@ -28,7 +27,6 @@ export class AuthController {
       | 'verifyOtp'
       | 'login'
       | 'rotateRefreshToken'
-      | 'getProfile'
       | 'verifyGoogleIdToken'
     >,
   ) {
@@ -140,21 +138,6 @@ export class AuthController {
 
     res.status(200).json(
       ApiResponse.ok(loggedInUser, { message: 'Refresh token rotated successfully' }),
-    );
-  });
-
-  readonly getProfile: RequestHandler = asyncHandler(async (req, res) => {
-    const accessToken = req.cookies?.access_token;
-    if (typeof accessToken !== 'string' || accessToken.length === 0) {
-      throw new UnauthorizedError(
-        'Access token is required',
-        'ACCESS_TOKEN_REQUIRED',
-      );
-    }
-
-    const user = await this.authService.getProfile(accessToken);
-    res.status(200).json(
-      ApiResponse.ok(user, { message: 'Profile retrieved successfully' }),
     );
   });
 

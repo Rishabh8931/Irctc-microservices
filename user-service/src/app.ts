@@ -24,7 +24,7 @@ app.use(
   cors({
     origin: config.app.corsOrigins.length > 0 ? [...config.app.corsOrigins] : false,
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: [
       'Origin',
       'X-Requested-With',

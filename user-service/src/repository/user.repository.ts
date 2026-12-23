@@ -5,7 +5,7 @@ import {
   UnauthorizedError,
   ValidationError,
 } from '../../../shared/dist/http/errors.js';
-import type { UserType } from '../utils/validations/user.validation.ts';
+import type { UpdateProfileData, UserType } from '../utils/validations/user.validation.ts';
 
 export type CreateUserData = Omit<UserType, 'password'> & {
   passwordHash: string;
@@ -21,6 +21,8 @@ export interface UserRepository {
   create(data: CreateUserData): Promise<User>;
   findById(id: string): Promise<User | null>;
   findByEmail(email: string): Promise<User | null>;
+  updateProfile(id: string, data: UpdateProfileData): Promise<User | null>;
+  deleteById(id: string): Promise<boolean>;
   updatePassword(id: string, passwordHash: string): Promise<User>;
   markEmailVerified(id: string): Promise<User>;
   authProviderRepo(googleUser: GoogleUser): Promise<AuthProviderResult>;
@@ -30,13 +32,21 @@ function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-function isUniqueConstraintViolation(error: unknown): boolean {
+function hasPrismaErrorCode(error: unknown, code: string): boolean {
   return (
     typeof error === 'object' &&
     error !== null &&
     'code' in error &&
-    error.code === 'P2002'
+    error.code === code
   );
+}
+
+function isUniqueConstraintViolation(error: unknown): boolean {
+  return hasPrismaErrorCode(error, 'P2002');
+}
+
+function isRecordNotFound(error: unknown): boolean {
+  return hasPrismaErrorCode(error, 'P2025');
 }
 
 export class PrismaUserRepository implements UserRepository {
@@ -87,6 +97,42 @@ export class PrismaUserRepository implements UserRepository {
     }
 
     return users[0] ?? null;
+  }
+
+  updateProfile(id: string, data: UpdateProfileData): Promise<User | null> {
+    const updateData: UpdateProfileData = {};
+    if (data.firstName !== undefined) {
+      updateData.firstName = data.firstName;
+    }
+    if (data.lastName !== undefined) {
+      updateData.lastName = data.lastName;
+    }
+
+    return this.prisma.user
+      .update({
+        where: { id },
+        data: updateData,
+      })
+      .catch((error: unknown) => {
+        if (isRecordNotFound(error)) {
+          return null;
+        }
+        throw error;
+      });
+  }
+
+  deleteById(id: string): Promise<boolean> {
+    return this.prisma.user
+      .delete({
+        where: { id },
+      })
+      .then(() => true)
+      .catch((error: unknown) => {
+        if (isRecordNotFound(error)) {
+          return false;
+        }
+        throw error;
+      });
   }
 
   updatePassword(id: string, passwordHash: string): Promise<User> {

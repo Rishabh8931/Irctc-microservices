@@ -34,4 +34,25 @@ export const otpVerificationSchema = z.object({
   otp: z.string().regex(/^\d{6}$/, "OTP must be a 6-digit code"),
 });
 
+export const updateProfileSchema = z
+  .object({
+    firstName: z
+      .string()
+      .trim()
+      .min(1, "First name cannot be empty")
+      .optional(),
+    lastName: z
+      .string()
+      .trim()
+      .min(1, "Last name cannot be empty")
+      .optional(),
+  })
+  .refine(
+    (data) => data.firstName !== undefined || data.lastName !== undefined,
+    {
+      message: "At least one profile field (firstName or lastName) is required",
+    },
+  );
+
 export type UserType = z.infer<typeof userValidationSchema>;
+export type UpdateProfileData = z.infer<typeof updateProfileSchema>;

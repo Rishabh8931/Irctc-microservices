@@ -31,6 +31,12 @@ function createAuthService(
     async findByEmail() {
       return user;
     },
+    async updateProfile() {
+      return user;
+    },
+    async deleteById() {
+      return true;
+    },
     async updatePassword() {
       return user;
     },

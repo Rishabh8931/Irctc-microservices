@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { UnauthorizedError } from '../../shared/dist/http/errors.js';
 import type { User } from '../src/generated/prisma/client.ts';
+import type { CreateUserData, UserRepository } from '../src/repository/user.repository.ts';
 import {
   AuthService,
   type PendingRegistrationMetadata,
 } from '../src/services/auth.service.ts';
-import type { CreateUserData, UserRepository } from '../src/repository/user.repository.ts';
 
 const pendingRegistration: PendingRegistrationMetadata = {
   firstName: 'Ada',
@@ -39,6 +40,12 @@ function createUserRepository(
     },
     async findByEmail() {
       return existingUser;
+    },
+    async updateProfile() {
+      return existingUser;
+    },
+    async deleteById() {
+      return existingUser !== null;
     },
     async updatePassword() {
       return user;
