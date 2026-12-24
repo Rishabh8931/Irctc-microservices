@@ -9,6 +9,7 @@ import BookingPage from '../pages/BookingPage';
 import BookingDetailPage from '../pages/BookingDetailPage';
 import MyBookingsPage from '../pages/MyBookingsPage';
 import AdminPage from '../pages/AdminPage';
+import ProfilePage from '../pages/ProfilePage';
 import NotFoundPage from '../pages/NotFoundPage';
 
 export default function AppRouter() {
@@ -24,6 +25,7 @@ export default function AppRouter() {
           <Route path="/booking" element={<BookingPage />} />
           <Route path="/bookings" element={<MyBookingsPage />} />
           <Route path="/bookings/:bookingId" element={<BookingDetailPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
           <Route path="/admin" element={<AdminPage />} />
         </Route>
 
