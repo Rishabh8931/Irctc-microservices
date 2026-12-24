@@ -26,7 +26,7 @@ export const config = Object.freeze({
     level: readLogLevel(nodeEnv),
   }),
   redis: Object.freeze({
-    url: readOptionalEnv('REDIS_URL') ?? 'redis://localhost:6379',
+    url: readOptionalEnv('REDIS_URL') ?? 'redis://localhost:6380',
     reconnectBaseDelayMs: readPositiveInteger('REDIS_RECONNECT_BASE_DELAY_MS', 100),
     reconnectMaxDelayMs: readPositiveInteger('REDIS_RECONNECT_MAX_DELAY_MS', 5_000),
     reconnectJitterMs: readPositiveInteger('REDIS_RECONNECT_JITTER_MS', 100),

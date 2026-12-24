@@ -4,7 +4,7 @@ import type { RequestHandler } from 'express';
 import { AppError } from '../../../shared/dist/http/errors.js';
 import { getRequestId } from '../../../shared/dist/messaging/request-context.js';
 import { config } from '../config/config.ts';
-import type { ServiceRouteConfig } from '../config/services.ts';
+import type { ServiceRouteConfig } from '../services/services.ts';
 
 export function createServiceProxy(route: ServiceRouteConfig): RequestHandler {
   const targetUrl = new URL(route.target);
