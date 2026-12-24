@@ -2,7 +2,9 @@ import type { Request, RequestHandler } from 'express';
 import jwt from 'jsonwebtoken';
 import asyncHandler from '../../../shared/dist/http/async-handler.js';
 import { InternalServerError, UnauthorizedError } from '../../../shared/dist/http/errors.js';
+import { setUserContext } from '../../../shared/dist/messaging/request-context.js';
 import { config } from '../config/config.ts';
+import logger from '../config/logger.ts';
 
 // Extend Express Request type so downstream middleware/proxy knows the verified user ID.
 declare global {
@@ -40,6 +42,9 @@ export function createGatewayAuthMiddleware(
   return asyncHandler((req, _res, next) => {
     // Fail explicitly if the gateway was misconfigured without ACCESS_TOKEN_SECRET.
     if (!accessTokenSecret) {
+      logger.error('Gateway auth misconfigured: ACCESS_TOKEN_SECRET is missing', {
+        path: req.originalUrl,
+      });
       throw new InternalServerError(
         'ACCESS_TOKEN_SECRET is not configured on API gateway',
         'AUTH_CONFIG_MISSING',
@@ -48,6 +53,10 @@ export function createGatewayAuthMiddleware(
 
     const token = extractAccessToken(req);
     if (!token) {
+      logger.debug('Gateway auth rejected: missing access token', {
+        method: req.method,
+        path: req.originalUrl,
+      });
       throw new UnauthorizedError('Access token is required', 'ACCESS_TOKEN_REQUIRED');
     }
 
@@ -69,8 +78,19 @@ export function createGatewayAuthMiddleware(
 
       req.userId = decoded.sub;
       req.headers['x-user-id'] = decoded.sub;
+      setUserContext({ userId: decoded.sub });
+      logger.debug('Gateway JWT authenticated', {
+        userId: decoded.sub,
+        method: req.method,
+        path: req.originalUrl,
+      });
       next();
-    } catch {
+    } catch (error) {
+      logger.warn('Gateway auth rejected: invalid or expired access token', {
+        method: req.method,
+        path: req.originalUrl,
+        reason: error instanceof Error ? error.message : 'invalid_token',
+      });
       throw new UnauthorizedError('Invalid or expired access token', 'INVALID_ACCESS_TOKEN');
     }
   });

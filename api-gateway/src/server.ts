@@ -2,6 +2,7 @@ import app from './app.ts';
 import { config } from './config/config.ts';
 import logger from './config/logger.ts';
 import { redisService } from './config/redis.ts';
+import { serviceRoutes } from './services/services.ts';
 
 // Boots Redis, starts the HTTP gateway listener, and handles graceful SIGINT/SIGTERM shutdown.
 const startServer = async (): Promise<void> => {
@@ -10,7 +11,17 @@ const startServer = async (): Promise<void> => {
     await redisService.connect();
 
     const server = app.listen(config.app.port, () => {
-      logger.info('API gateway listening', { port: config.app.port });
+      logger.info('API gateway listening', {
+        port: config.app.port,
+        env: config.app.nodeEnv,
+        corsOrigins: config.app.corsOrigins,
+        routes: serviceRoutes.map((route) => ({
+          prefix: route.prefix,
+          serviceName: route.serviceName,
+          target: route.target,
+          requiresAuth: route.requiresAuth,
+        })),
+      });
     });
 
     // Guard against duplicate signals triggering shutdown multiple times.

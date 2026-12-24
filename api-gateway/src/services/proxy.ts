@@ -118,6 +118,10 @@ export class CircuitBreaker {
   ): Promise<T> {
     const now = options.now ?? Date.now();
     if (!this.canRequest(now)) {
+      logger.warn('Circuit breaker rejected request', {
+        serviceName: this.serviceName,
+        state: this.state,
+      });
       throw new AppError(
         `Upstream ${this.serviceName} is temporarily unavailable`,
         503,
@@ -135,8 +139,14 @@ export class CircuitBreaker {
         : true;
       if (shouldCount) {
         this.onFailure(Date.now());
-      } else if (this.state === 'half_close') {
-        this.halfOpenProbeInFlight = false;
+      } else {
+        if (this.state === 'half_close') {
+          this.halfOpenProbeInFlight = false;
+        }
+        logger.debug('Circuit breaker skipped failure count', {
+          serviceName: this.serviceName,
+          state: this.state,
+        });
       }
       throw error;
     }

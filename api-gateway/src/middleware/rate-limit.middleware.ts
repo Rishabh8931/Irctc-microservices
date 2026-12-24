@@ -58,8 +58,11 @@ class RedisBackedRateLimitStore implements Store {
       try {
         await client.decr(`rl:gw:${key}`);
         return;
-      } catch {
+      } catch (error) {
         // Ignore Redis decrement failures; key expires with window TTL.
+        logger.debug('Redis rate-limit decrement failed', {
+          error: error instanceof Error ? error.message : String(error),
+        });
       }
     }
 
@@ -85,7 +88,14 @@ export const apiLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   store: new RedisBackedRateLimitStore(),
-  handler: (_req, res) => {
+  handler: (req, res) => {
+    logger.warn('Gateway rate limit exceeded', {
+      ip: req.ip,
+      method: req.method,
+      path: req.originalUrl,
+      limit: config.apiRateLimit.maxRequests,
+      windowMs: config.apiRateLimit.windowMs,
+    });
     res.status(429).json(
       ApiResponse.fail('Too many requests, please try again later', 'RATE_LIMIT_EXCEEDED'),
     );

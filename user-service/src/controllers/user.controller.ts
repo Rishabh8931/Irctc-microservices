@@ -1,20 +1,22 @@
-import type { Request, RequestHandler } from 'express';
+import type { RequestHandler } from 'express';
 import { ApiResponse } from '../../../shared/dist/http/api-response.js';
 import asyncHandler from '../../../shared/dist/http/async-handler.js';
 import { UnauthorizedError } from '../../../shared/dist/http/errors.js';
+import { getUserContext } from '../../../shared/dist/messaging/request-context.js';
 import { config } from '../config/config.ts';
 import type { UserService } from '../services/user.service.ts';
 import { generateDeviceId } from '../utils/deviceFingerprint.ts';
 import { updateProfileSchema } from '../utils/validations/user.validation.ts';
 
-function getAuthenticatedUserId(req: Request): string {
-  if (typeof req.userId !== 'string' || req.userId.length === 0) {
+function getAuthenticatedUserId(): string {
+  const userContext = getUserContext();
+  if (!userContext?.userId) {
     throw new UnauthorizedError(
       'Access token is required',
       'ACCESS_TOKEN_REQUIRED',
     );
   }
-  return req.userId;
+  return userContext.userId;
 }
 
 export class UserController {
@@ -32,8 +34,8 @@ export class UserController {
     this.userService = userService;
   }
 
-  readonly getProfile: RequestHandler = asyncHandler(async (req, res) => {
-    const userId = getAuthenticatedUserId(req);
+  readonly getProfile: RequestHandler = asyncHandler(async (_req, res) => {
+    const userId = getAuthenticatedUserId();
     const user = await this.userService.getProfile(userId);
 
     res.status(200).json(
@@ -42,7 +44,7 @@ export class UserController {
   });
 
   readonly updateProfile: RequestHandler = asyncHandler(async (req, res) => {
-    const userId = getAuthenticatedUserId(req);
+    const userId = getAuthenticatedUserId();
     const profileData = updateProfileSchema.parse(req.body);
     const updatedUser = await this.userService.updateProfile(userId, profileData);
 
@@ -52,7 +54,7 @@ export class UserController {
   });
 
   readonly deleteProfile: RequestHandler = asyncHandler(async (req, res) => {
-    const userId = getAuthenticatedUserId(req);
+    const userId = getAuthenticatedUserId();
     await this.userService.deleteProfile(userId, generateDeviceId(req));
 
     const cookieOptions = {

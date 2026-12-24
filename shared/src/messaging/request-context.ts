@@ -27,13 +27,19 @@ export interface AxiosLike {
   };
 }
 
+export interface UserContext {
+  userId: string;
+}
+
 interface RequestContext {
   requestId: string;
+  user?: UserContext;
 }
 
 const storage = new AsyncLocalStorage<RequestContext>();
 
 const HEADER = 'x-request-id';
+const USER_ID_HEADER = 'x-user-id';
 
 const VALID_ID = /^[A-Za-z0-9._:-]{1,128}$/;
 
@@ -41,9 +47,20 @@ export const getRequestId = (): string | undefined => {
   return storage.getStore()?.requestId;
 };
 
+export const getUserContext = (): UserContext | undefined => {
+  return storage.getStore()?.user;
+};
+
+export const setUserContext = (user: UserContext): void => {
+  const store = storage.getStore();
+  if (store) {
+    store.user = user;
+  }
+};
+
 /**
  * Express middleware: adopt or create the id, expose it,
- * and run the request inside the AsyncLocalStorage context.
+ * capture forwarded user context, and run the request inside AsyncLocalStorage.
  */
 export function requestContextMiddleware(
   req: Request,
@@ -57,6 +74,12 @@ export function requestContextMiddleware(
       ? incoming
       : randomUUID();
 
+  const incomingUserId = req.headers[USER_ID_HEADER];
+  const user: UserContext | undefined =
+    typeof incomingUserId === 'string' && incomingUserId.trim().length > 0
+      ? { userId: incomingUserId.trim() }
+      : undefined;
+
   req.requestId = requestId;
 
   // Forward request ID to downstream services.
@@ -64,7 +87,7 @@ export function requestContextMiddleware(
 
   res.setHeader(HEADER, requestId);
 
-  storage.run({ requestId }, next);
+  storage.run({ requestId, ...(user ? { user } : {}) }, next);
 }
 
 /**

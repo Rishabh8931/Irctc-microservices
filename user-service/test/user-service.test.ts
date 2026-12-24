@@ -4,9 +4,9 @@ import cookieParser from 'cookie-parser';
 import express from 'express';
 import { UnauthorizedError } from '../../shared/dist/http/errors.js';
 import { createErrorHandler } from '../../shared/dist/http/middleware.js';
+import { requestContextMiddleware } from '../../shared/dist/messaging/request-context.js';
 import { UserController } from '../src/controllers/user.controller.ts';
 import type { User } from '../src/generated/prisma/client.ts';
-import { createAuthMiddleware } from '../src/middleware/auth.middleware.ts';
 import { UserService } from '../src/services/user.service.ts';
 import type { UpdateProfileData } from '../src/utils/validations/user.validation.ts';
 import { updateProfileSchema } from '../src/utils/validations/user.validation.ts';
@@ -192,7 +192,7 @@ test('updateProfileSchema requires at least one non-empty field', () => {
   });
 });
 
-test('requireAuth middleware protects private /users/profile routes for cookie and Bearer tokens', async () => {
+test('UserController reads userId from getUserContext for /users/profile routes', async () => {
   let currentUser = makeUser();
   const userService = createUserService({
     user: currentUser,
@@ -206,19 +206,11 @@ test('requireAuth middleware protects private /users/profile routes for cookie a
     },
   });
   const controller = new UserController(userService);
-  const requireAuth = createAuthMiddleware({
-    verifyAccessToken(token) {
-      if (token === 'token-1') {
-        return { userId: 'user-1', tokenType: 'access' };
-      }
-      throw new UnauthorizedError('Invalid or expired access token', 'INVALID_ACCESS_TOKEN');
-    },
-  });
 
   const app = express();
   app.use(express.json());
   app.use(cookieParser());
-  app.use('/users', requireAuth);
+  app.use(requestContextMiddleware);
   app.get('/users/profile', controller.getProfile);
   app.patch('/users/profile', controller.updateProfile);
   app.delete('/users/profile', controller.deleteProfile);
@@ -233,41 +225,41 @@ test('requireAuth middleware protects private /users/profile routes for cookie a
   const baseUrl = `http://127.0.0.1:${address.port}`;
 
   try {
-    // Missing token -> 401 ACCESS_TOKEN_REQUIRED
+    // Missing x-user-id header -> 401 ACCESS_TOKEN_REQUIRED
     const missingRes = await fetch(`${baseUrl}/users/profile`);
     assert.equal(missingRes.status, 401);
     assert.equal((await missingRes.json()).code, 'ACCESS_TOKEN_REQUIRED');
 
-    // Invalid token -> 401 INVALID_ACCESS_TOKEN
-    const invalidRes = await fetch(`${baseUrl}/users/profile`, {
-      headers: { cookie: 'access_token=bad-token' },
+    // Blank x-user-id header -> 401 ACCESS_TOKEN_REQUIRED
+    const blankRes = await fetch(`${baseUrl}/users/profile`, {
+      headers: { 'x-user-id': '   ' },
     });
-    assert.equal(invalidRes.status, 401);
-    assert.equal((await invalidRes.json()).code, 'INVALID_ACCESS_TOKEN');
+    assert.equal(blankRes.status, 401);
+    assert.equal((await blankRes.json()).code, 'ACCESS_TOKEN_REQUIRED');
 
-    // Cookie token -> 200 GET
+    // Valid forwarded x-user-id -> 200 GET
     const getRes = await fetch(`${baseUrl}/users/profile`, {
-      headers: { cookie: 'access_token=token-1' },
+      headers: { 'x-user-id': 'user-1' },
     });
     assert.equal(getRes.status, 200);
     assert.equal((await getRes.json()).data.email, 'ada@example.com');
 
-    // Bearer token -> 200 PATCH
+    // Valid forwarded x-user-id -> 200 PATCH
     const patchRes = await fetch(`${baseUrl}/users/profile`, {
       method: 'PATCH',
       headers: {
         'content-type': 'application/json',
-        authorization: 'Bearer token-1',
+        'x-user-id': 'user-1',
       },
       body: JSON.stringify({ lastName: 'Hopper' }),
     });
     assert.equal(patchRes.status, 200);
     assert.equal((await patchRes.json()).data.lastName, 'Hopper');
 
-    // DELETE -> 200 + cleared cookies
+    // Valid forwarded x-user-id -> 200 DELETE + cleared cookies
     const deleteRes = await fetch(`${baseUrl}/users/profile`, {
       method: 'DELETE',
-      headers: { cookie: 'access_token=token-1' },
+      headers: { 'x-user-id': 'user-1' },
     });
     assert.equal(deleteRes.status, 200);
     const setCookies = deleteRes.headers.getSetCookie().join(';');

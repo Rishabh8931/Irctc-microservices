@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from 'express';
 import { ApiResponse } from '../../../shared/dist/http/api-response.js';
 import { config } from '../config/config.ts';
+import logger from '../config/logger.ts';
 import { redisService } from '../config/redis.ts';
 import { serviceRoutes, type ServiceRouteConfig } from '../services/services.ts';
 import { requireAuth } from '../middleware/auth.middleware.ts';
@@ -44,6 +45,15 @@ export function createGatewayRouter(options: CreateGatewayRouterOptions = {}): R
       : [createServiceProxy(route)];
     router.use(route.prefix, ...handlers);
   }
+
+  logger.debug('Gateway routes registered', {
+    routes: routes.map((route) => ({
+      prefix: route.prefix,
+      serviceName: route.serviceName,
+      target: route.target,
+      requiresAuth: route.requiresAuth,
+    })),
+  });
 
   return router;
 }
