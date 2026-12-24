@@ -1,0 +1,51 @@
+import { config } from './config.ts';
+
+export interface ServiceRouteConfig {
+  readonly prefix: string;
+  readonly target: string;
+  readonly serviceName: string;
+  readonly requiresAuth: boolean;
+}
+
+/**
+ * Declarative upstream routing table used by the API gateway proxy layer.
+ */
+export const serviceRoutes: readonly ServiceRouteConfig[] = Object.freeze([
+  Object.freeze({
+    prefix: '/api/v1/auth',
+    target: config.services.user,
+    serviceName: 'user-service',
+    requiresAuth: false,
+  }),
+  Object.freeze({
+    prefix: '/api/v1/users',
+    target: config.services.user,
+    serviceName: 'user-service',
+    requiresAuth: true,
+  }),
+  Object.freeze({
+    prefix: '/search',
+    target: config.services.search,
+    serviceName: 'search-service',
+    requiresAuth: false,
+  }),
+  Object.freeze({
+    prefix: '/inventory',
+    target: config.services.inventory,
+    serviceName: 'inventory-service',
+    requiresAuth: false,
+  }),
+  Object.freeze({
+    prefix: '/bookings',
+    target: config.services.booking,
+    serviceName: 'booking-service',
+    requiresAuth: true,
+  }),
+  Object.freeze({
+    prefix: '/admins',
+    target: config.services.admin,
+    serviceName: 'admin-service',
+    requiresAuth: true,
+  }),
+]);
+

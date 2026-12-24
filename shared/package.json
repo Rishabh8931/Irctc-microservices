@@ -4,6 +4,10 @@
   "description": "Shared cross-service contracts, HTTP primitives, logging, env helpers, and Kafka/correlation utilities for IRCTC microservices",
   "main": "dist/constants/kafka-topics.js",
   "exports": {
+    "./cache/*": {
+      "types": "./dist/cache/*.d.ts",
+      "default": "./dist/cache/*.js"
+    },
     "./config/*": {
       "types": "./dist/config/*.d.ts",
       "default": "./dist/config/*.js"
@@ -44,6 +48,7 @@
   "dependencies": {
     "express": "^5.3.0",
     "kafkajs": "^2.2.4",
+    "redis": "^5.0.0",
     "winston": "^3.17.0"
   },
   "devDependencies": {

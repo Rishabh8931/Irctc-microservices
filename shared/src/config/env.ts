@@ -70,3 +70,23 @@ export function readCsvEnv(name: string, fallback?: string): readonly string[] {
   );
 }
 
+export function readUrl(name: string, defaultValue?: string): string {
+  const raw = readOptionalEnv(name) ?? defaultValue;
+  if (!raw) {
+    throw new Error(`${name} must be configured`);
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new Error(`${name} must be a valid URL`);
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`${name} must use http or https protocol`);
+  }
+
+  return raw.replace(/\/+$/, '');
+}
+
