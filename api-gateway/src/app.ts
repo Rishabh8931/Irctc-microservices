@@ -15,6 +15,7 @@ import { createGatewayRouter } from './routes/index.ts';
 export interface CreateAppOptions {
   routes?: readonly ServiceRouteConfig[];
   authMiddleware?: RequestHandler;
+  rateLimiter?: RequestHandler;
 }
 
 // Builds and configures the Express gateway app (security, logging, routing, and error handling).

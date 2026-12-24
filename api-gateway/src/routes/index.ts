@@ -6,16 +6,19 @@ import { serviceRoutes, type ServiceRouteConfig } from '../services/services.ts'
 import { requireAuth } from '../middleware/auth.middleware.ts';
 import { createServiceProxy } from '../middleware/proxy.middleware.ts';
 import { apiLimiter } from '../middleware/rate-limit.middleware.ts';
+import { getAllCircuitBreakerStatuses } from '../services/proxy.ts';
 
 export interface CreateGatewayRouterOptions {
   routes?: readonly ServiceRouteConfig[];
   authMiddleware?: RequestHandler;
+  rateLimiter?: RequestHandler;
 }
 
 // Builds the gateway router: health check -> rate limiter -> auth (if protected) -> upstream proxy.
 export function createGatewayRouter(options: CreateGatewayRouterOptions = {}): Router {
   const routes = options.routes ?? serviceRoutes;
   const authMiddleware = options.authMiddleware ?? requireAuth;
+  const rateLimiter = options.rateLimiter ?? apiLimiter;
   const router = Router();
 
   // Mounted before apiLimiter so orchestrator health probes are never rate-limited.
@@ -26,12 +29,13 @@ export function createGatewayRouter(options: CreateGatewayRouterOptions = {}): R
         service: config.app.name,
         redisConnected: redisService.getClient().isReady,
         routes: routes.map((route) => route.prefix),
+        circuitBreakers: getAllCircuitBreakerStatuses(),
       }),
     );
   });
 
   // Enforce gateway-wide IP rate limit on all downstream API routes.
-  router.use(apiLimiter);
+  router.use(rateLimiter);
 
   // Mount upstream proxy handlers without parsing JSON bodies so streams pass through intact.
   for (const route of routes) {

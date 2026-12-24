@@ -4,12 +4,21 @@ import type { RequestHandler } from 'express';
 import { AppError } from '../../../shared/dist/http/errors.js';
 import { getRequestId } from '../../../shared/dist/messaging/request-context.js';
 import { config } from '../config/config.ts';
+import { CircuitBreaker, getCircuitBreaker } from '../services/proxy.ts';
 import type { ServiceRouteConfig } from '../services/services.ts';
 
-// Creates a streaming HTTP/HTTPS reverse-proxy handler for a single downstream service route.
-export function createServiceProxy(route: ServiceRouteConfig): RequestHandler {
+export interface CreateServiceProxyOptions {
+  circuitBreaker?: CircuitBreaker;
+}
+
+// Creates a streaming HTTP/HTTPS reverse-proxy handler protected by a per-service CircuitBreaker.
+export function createServiceProxy(
+  route: ServiceRouteConfig,
+  options: CreateServiceProxyOptions = {},
+): RequestHandler {
   const targetUrl = new URL(route.target);
   const transport = targetUrl.protocol === 'https:' ? https : http;
+  const breaker = options.circuitBreaker ?? getCircuitBreaker(route.serviceName);
 
   return (req, res, next) => {
     // Preserve full path + query string and rewrite Host header to match the upstream target.
@@ -38,60 +47,88 @@ export function createServiceProxy(route: ServiceRouteConfig): RequestHandler {
       headers['x-user-id'] = req.userId;
     }
 
-    // Open the upstream request and pipe its status, headers (including Set-Cookie), and body back to the client.
-    const proxyReq = transport.request(
-      {
-        protocol: targetUrl.protocol,
-        hostname: targetUrl.hostname,
-        port: targetUrl.port || (targetUrl.protocol === 'https:' ? 443 : 80),
-        method: req.method,
-        path: upstreamPath,
-        headers,
-      },
-      (proxyRes) => {
-        if (res.headersSent) {
-          return;
+    let clientAborted = false;
+
+    // Run the upstream proxy call inside CircuitBreaker.execute (fails fast with 503 if open).
+    breaker
+      .execute(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            // Open the upstream request and pipe its status, headers (including Set-Cookie), and body back to the client.
+            const proxyReq = transport.request(
+              {
+                protocol: targetUrl.protocol,
+                hostname: targetUrl.hostname,
+                port: targetUrl.port || (targetUrl.protocol === 'https:' ? 443 : 80),
+                method: req.method,
+                path: upstreamPath,
+                headers,
+              },
+              (proxyRes) => {
+                const statusCode = proxyRes.statusCode ?? 502;
+
+                if (!res.headersSent) {
+                  res.writeHead(statusCode, proxyRes.headers);
+                  proxyRes.pipe(res);
+                }
+
+                // Treat 5xx upstream responses as service failures; 2xx/3xx/4xx mean the upstream is healthy.
+                if (statusCode >= 500) {
+                  reject(
+                    new AppError(
+                      `Upstream ${route.serviceName} responded with ${statusCode}`,
+                      502,
+                      'BAD_GATEWAY',
+                    ),
+                  );
+                } else {
+                  resolve();
+                }
+              },
+            );
+
+            // Abort hung upstream calls after PROXY_TIMEOUT_MS and trigger 504 GATEWAY_TIMEOUT.
+            proxyReq.setTimeout(config.proxy.timeoutMs, () => {
+              proxyReq.destroy(
+                new AppError(`Upstream ${route.serviceName} timed out`, 504, 'GATEWAY_TIMEOUT'),
+              );
+            });
+
+            // Reject on socket/timeout errors so execute() records the failure and forwards 504/502.
+            proxyReq.on('error', (error) => {
+              if (res.headersSent) {
+                res.destroy(error);
+              }
+
+              if (error instanceof AppError) {
+                reject(error);
+                return;
+              }
+
+              reject(
+                new AppError(
+                  `Upstream ${route.serviceName} is unavailable`,
+                  502,
+                  'BAD_GATEWAY',
+                  { cause: error },
+                ),
+              );
+            });
+
+            // Clean up upstream socket if the client disconnects mid-request without tripping the breaker.
+            req.on('aborted', () => {
+              clientAborted = true;
+              proxyReq.destroy();
+            });
+
+            req.pipe(proxyReq);
+          }),
+        { shouldCountFailure: () => !clientAborted },
+      )
+      .catch((error) => {
+        if (!res.headersSent) {
+          next(error);
         }
-
-        res.writeHead(proxyRes.statusCode ?? 502, proxyRes.headers);
-        proxyRes.pipe(res);
-      },
-    );
-
-    // Abort hung upstream calls after PROXY_TIMEOUT_MS and return 504 GATEWAY_TIMEOUT.
-    proxyReq.setTimeout(config.proxy.timeoutMs, () => {
-      proxyReq.destroy(
-        new AppError(`Upstream ${route.serviceName} timed out`, 504, 'GATEWAY_TIMEOUT'),
-      );
-    });
-
-    // Forward upstream socket/connection errors to centralized errorHandler (502 BAD_GATEWAY).
-    proxyReq.on('error', (error) => {
-      if (res.headersSent) {
-        res.destroy(error);
-        return;
-      }
-
-      if (error instanceof AppError) {
-        next(error);
-        return;
-      }
-
-      next(
-        new AppError(
-          `Upstream ${route.serviceName} is unavailable`,
-          502,
-          'BAD_GATEWAY',
-          { cause: error },
-        ),
-      );
-    });
-
-    // Clean up upstream socket if the client disconnects mid-request, and stream request body without buffering.
-    req.on('aborted', () => {
-      proxyReq.destroy();
-    });
-
-    req.pipe(proxyReq);
+      });
   };
 }

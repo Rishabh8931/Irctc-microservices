@@ -43,6 +43,11 @@ export const config = Object.freeze({
   proxy: Object.freeze({
     timeoutMs: readPositiveInteger('PROXY_TIMEOUT_MS', 10_000),
   }),
+  // Circuit breaker thresholds per upstream service (failures before tripping & open cooldown ms).
+  circuitBreaker: Object.freeze({
+    threshold: readPositiveInteger('CIRCUIT_BREAKER_THRESHOLD', 5),
+    timeoutMs: readPositiveInteger('CIRCUIT_BREAKER_TIMEOUT_MS', 30_000),
+  }),
   auth: Object.freeze({
     accessTokenSecret: readOptionalEnv('ACCESS_TOKEN_SECRET'),
   }),
