@@ -6,17 +6,20 @@ import { getRequestId } from '../../../shared/dist/messaging/request-context.js'
 import { config } from '../config/config.ts';
 import type { ServiceRouteConfig } from '../services/services.ts';
 
+// Creates a streaming HTTP/HTTPS reverse-proxy handler for a single downstream service route.
 export function createServiceProxy(route: ServiceRouteConfig): RequestHandler {
   const targetUrl = new URL(route.target);
   const transport = targetUrl.protocol === 'https:' ? https : http;
 
   return (req, res, next) => {
+    // Preserve full path + query string and rewrite Host header to match the upstream target.
     const upstreamPath = req.originalUrl || req.url;
     const headers: http.OutgoingHttpHeaders = {
       ...req.headers,
       host: targetUrl.host,
     };
 
+    // Propagate correlation ID (x-request-id), client proxy headers, and verified x-user-id upstream.
     const requestId = getRequestId();
     if (requestId) {
       headers['x-request-id'] = requestId;
@@ -35,6 +38,7 @@ export function createServiceProxy(route: ServiceRouteConfig): RequestHandler {
       headers['x-user-id'] = req.userId;
     }
 
+    // Open the upstream request and pipe its status, headers (including Set-Cookie), and body back to the client.
     const proxyReq = transport.request(
       {
         protocol: targetUrl.protocol,
@@ -54,12 +58,14 @@ export function createServiceProxy(route: ServiceRouteConfig): RequestHandler {
       },
     );
 
+    // Abort hung upstream calls after PROXY_TIMEOUT_MS and return 504 GATEWAY_TIMEOUT.
     proxyReq.setTimeout(config.proxy.timeoutMs, () => {
       proxyReq.destroy(
         new AppError(`Upstream ${route.serviceName} timed out`, 504, 'GATEWAY_TIMEOUT'),
       );
     });
 
+    // Forward upstream socket/connection errors to centralized errorHandler (502 BAD_GATEWAY).
     proxyReq.on('error', (error) => {
       if (res.headersSent) {
         res.destroy(error);
@@ -81,6 +87,7 @@ export function createServiceProxy(route: ServiceRouteConfig): RequestHandler {
       );
     });
 
+    // Clean up upstream socket if the client disconnects mid-request, and stream request body without buffering.
     req.on('aborted', () => {
       proxyReq.destroy();
     });

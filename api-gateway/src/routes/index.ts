@@ -12,11 +12,13 @@ export interface CreateGatewayRouterOptions {
   authMiddleware?: RequestHandler;
 }
 
+// Builds the gateway router: health check -> rate limiter -> auth (if protected) -> upstream proxy.
 export function createGatewayRouter(options: CreateGatewayRouterOptions = {}): Router {
   const routes = options.routes ?? serviceRoutes;
   const authMiddleware = options.authMiddleware ?? requireAuth;
   const router = Router();
 
+  // Mounted before apiLimiter so orchestrator health probes are never rate-limited.
   router.get('/health', (_req, res) => {
     res.status(200).json(
       ApiResponse.ok({
@@ -28,6 +30,7 @@ export function createGatewayRouter(options: CreateGatewayRouterOptions = {}): R
     );
   });
 
+  // Enforce gateway-wide IP rate limit on all downstream API routes.
   router.use(apiLimiter);
 
   // Mount upstream proxy handlers without parsing JSON bodies so streams pass through intact.

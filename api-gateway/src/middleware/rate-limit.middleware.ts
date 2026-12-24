@@ -4,6 +4,7 @@ import { config } from '../config/config.ts';
 import logger from '../config/logger.ts';
 import { redisService } from '../config/redis.ts';
 
+// Custom express-rate-limit store using Redis counters (rl:gw:<ip>) with automatic in-memory fallback.
 class RedisBackedRateLimitStore implements Store {
   private windowMs = config.apiRateLimit.windowMs;
   private readonly fallbackHits = new Map<string, { totalHits: number; resetTime: number }>();
@@ -12,6 +13,7 @@ class RedisBackedRateLimitStore implements Store {
     this.windowMs = options.windowMs;
   }
 
+  // Increments request count for the current window in Redis (or memory if Redis is disconnected).
   async increment(key: string): Promise<IncrementResponse> {
     const client = redisService.getClient();
     if (client.isReady) {
@@ -20,6 +22,7 @@ class RedisBackedRateLimitStore implements Store {
         const totalHits = await client.incr(redisKey);
         let ttlMs = await client.pTTL(redisKey);
 
+        // Set window expiry when the counter is first created (or if a key lacks a TTL).
         if (totalHits === 1 || ttlMs < 0) {
           await client.pExpire(redisKey, this.windowMs);
           ttlMs = this.windowMs;
@@ -36,6 +39,7 @@ class RedisBackedRateLimitStore implements Store {
       }
     }
 
+    // In-memory fallback window tracking when Redis is unavailable.
     const now = Date.now();
     const existing = this.fallbackHits.get(key);
     if (!existing || existing.resetTime <= now) {
@@ -74,6 +78,7 @@ class RedisBackedRateLimitStore implements Store {
   }
 }
 
+  // Global gateway rate limiter returning standardized 429 ApiResponse JSON when limit is exceeded.
 export const apiLimiter = rateLimit({
   windowMs: config.apiRateLimit.windowMs,
   limit: config.apiRateLimit.maxRequests,

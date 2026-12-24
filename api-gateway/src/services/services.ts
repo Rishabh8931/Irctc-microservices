@@ -11,36 +11,42 @@ export interface ServiceRouteConfig {
  * Declarative upstream routing table used by the API gateway proxy layer.
  */
 export const serviceRoutes: readonly ServiceRouteConfig[] = Object.freeze([
+// Public auth routes (login, OTP, Google OAuth, refresh rotation) — no JWT required beforehand.
   Object.freeze({
     prefix: '/api/v1/auth',
     target: config.services.user,
     serviceName: 'user-service',
     requiresAuth: false,
   }),
+  // Protected user profile routes — gateway enforces JWT before forwarding to user-service.
   Object.freeze({
     prefix: '/api/v1/users',
     target: config.services.user,
     serviceName: 'user-service',
     requiresAuth: true,
   }),
+  // Public train search & station autocomplete routes.
   Object.freeze({
     prefix: '/search',
     target: config.services.search,
     serviceName: 'search-service',
     requiresAuth: false,
   }),
+  // Public seat availability & coach layout routes.
   Object.freeze({
     prefix: '/inventory',
     target: config.services.inventory,
     serviceName: 'inventory-service',
     requiresAuth: false,
   }),
+  // Protected ticket booking & payment verification routes.
   Object.freeze({
     prefix: '/bookings',
     target: config.services.booking,
     serviceName: 'booking-service',
     requiresAuth: true,
   }),
+  // Protected admin management routes (stations, trains, routes, schedules).
   Object.freeze({
     prefix: '/admins',
     target: config.services.admin,

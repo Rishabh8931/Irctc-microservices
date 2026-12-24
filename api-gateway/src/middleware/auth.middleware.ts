@@ -4,6 +4,7 @@ import asyncHandler from '../../../shared/dist/http/async-handler.js';
 import { InternalServerError, UnauthorizedError } from '../../../shared/dist/http/errors.js';
 import { config } from '../config/config.ts';
 
+// Extend Express Request type so downstream middleware/proxy knows the verified user ID.
 declare global {
   namespace Express {
     interface Request {
@@ -14,6 +15,7 @@ declare global {
 
 const TOKEN_ISSUER = 'irctc-user-service';
 
+// Extracts the JWT access token from either the HTTP-only cookie or the Authorization Bearer header.
 function extractAccessToken(req: Request): string | undefined {
   const cookieToken = req.cookies?.access_token;
   if (typeof cookieToken === 'string' && cookieToken.trim().length > 0) {
@@ -31,10 +33,12 @@ function extractAccessToken(req: Request): string | undefined {
   return undefined;
 }
 
+// Factory returning an Express middleware that verifies HS256 access tokens and attaches req.userId.
 export function createGatewayAuthMiddleware(
   accessTokenSecret: string | undefined = config.auth.accessTokenSecret,
 ): RequestHandler {
   return asyncHandler((req, _res, next) => {
+    // Fail explicitly if the gateway was misconfigured without ACCESS_TOKEN_SECRET.
     if (!accessTokenSecret) {
       throw new InternalServerError(
         'ACCESS_TOKEN_SECRET is not configured on API gateway',
@@ -47,6 +51,7 @@ export function createGatewayAuthMiddleware(
       throw new UnauthorizedError('Access token is required', 'ACCESS_TOKEN_REQUIRED');
     }
 
+    // Verify token signature, issuer, and claim shape; attach userId for the proxy layer.
     try {
       const decoded = jwt.verify(token, accessTokenSecret, {
         algorithms: ['HS256'],
@@ -71,5 +76,6 @@ export function createGatewayAuthMiddleware(
   });
 }
 
+// Default auth middleware instance configured from gateway env.
 export const requireAuth = createGatewayAuthMiddleware();
 

@@ -17,21 +17,30 @@ export interface CreateAppOptions {
   authMiddleware?: RequestHandler;
 }
 
+// Builds and configures the Express gateway app (security, logging, routing, and error handling).
 export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
 
+  // Respect X-Forwarded-* headers when running behind a load balancer or reverse proxy.
   app.set('trust proxy', config.app.trustProxy);
   app.disable('x-powered-by');
+
+  // Security headers, CORS allowlist, query-param pollution guard, and gzip compression.
   app.use(helmet());
   app.use(corsMiddleware);
   app.use(hpp());
   app.use(compression());
+
+  // Assign/propagate x-request-id in AsyncLocalStorage, log completed requests, and parse cookies.
+  // Note: body parsers (express.json) are intentionally omitted so streams pipe cleanly to upstreams.
   app.use(requestContextMiddleware);
   app.use(reqLogger);
   app.use(cookieParser());
 
+  // Register /health, rate limiting, and upstream service proxy routes.
   app.use(createGatewayRouter(options));
 
+  // Catch unmatched routes as 404 and format all thrown errors into standard ApiResponse JSON.
   app.use(notFoundHandler);
   app.use(errorHandler);
 

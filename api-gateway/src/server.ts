@@ -3,14 +3,17 @@ import { config } from './config/config.ts';
 import logger from './config/logger.ts';
 import { redisService } from './config/redis.ts';
 
+// Boots Redis, starts the HTTP gateway listener, and handles graceful SIGINT/SIGTERM shutdown.
 const startServer = async (): Promise<void> => {
   try {
+    // Connect Redis first so distributed rate-limiting is ready before traffic arrives.
     await redisService.connect();
 
     const server = app.listen(config.app.port, () => {
       logger.info('API gateway listening', { port: config.app.port });
     });
 
+    // Guard against duplicate signals triggering shutdown multiple times.
     let isShuttingDown = false;
     const shutdown = (signal: NodeJS.Signals): void => {
       if (isShuttingDown) {
@@ -38,6 +41,7 @@ const startServer = async (): Promise<void> => {
       });
     };
 
+    // Cleanly close Redis if the HTTP server emits a fatal error (e.g., EADDRINUSE).
     server.once('error', (error) => {
       logger.error('HTTP server error', {
         error: { message: error.message, stack: error.stack },
