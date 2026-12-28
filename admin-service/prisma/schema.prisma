@@ -1,0 +1,11 @@
+// Prisma Client generator: yeh TypeScript client generate karta hai aur NodeNext imports ke liye .ts extension rakhta hai
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  importFileExtension = "ts"
+}
+
+// Batata hai ki admin-service PostgreSQL database use karega (connection URL runtime pe prisma.config.ts / prisma.ts se aata hai)
+datasource db {
+  provider = "postgresql"
+}
