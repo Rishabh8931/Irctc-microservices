@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
-import { UnauthorizedError } from '../../../shared/dist/http/errors.js';
 import { getUserContext } from '../../../shared/dist/messaging/request-context.js';
 import logger from '../config/logger.ts';
+import { UnauthorizedError } from '../utils/errors.ts';
 
 // Gateway Auth Guard: admin-service khud JWT verify nahi karta (yeh kaam api-gateway karta hai).
 // Yeh middleware shared getUserContext() se check karta hai ki api-gateway ne verified `x-user-id` bheja hai ya nahi.

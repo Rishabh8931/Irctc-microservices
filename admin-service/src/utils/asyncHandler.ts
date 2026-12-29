@@ -9,6 +9,7 @@ export type {
 } from '../../../shared/dist/http/api-response.js';
 export {
   AppError,
+  AppErrors,
   BadRequestError,
   ConflictError,
   ForbiddenError,
@@ -17,7 +18,8 @@ export {
   TooManyRequestsError,
   UnauthorizedError,
   ValidationError,
-} from '../../../shared/dist/http/errors.js';
+} from './errors.ts';
+export type { AppErrorOptions } from './errors.ts';
 export {
   getRequestId,
   getUserContext,
@@ -25,8 +27,8 @@ export {
 } from '../../../shared/dist/messaging/request-context.js';
 export type { UserContext } from '../../../shared/dist/messaging/request-context.js';
 
-import { UnauthorizedError } from '../../../shared/dist/http/errors.js';
 import { getUserContext } from '../../../shared/dist/messaging/request-context.js';
+import { UnauthorizedError } from './errors.ts';
 
 // Helper jo shared AsyncLocalStorage context se authenticated admin/user ID nikalta hai.
 // Agar gateway header missing ho toh seedha 401 UnauthorizedError throw karta hai.
