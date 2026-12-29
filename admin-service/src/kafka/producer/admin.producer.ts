@@ -6,7 +6,7 @@ import type {
   TrainEvent,
 } from '../../../../shared/dist/events/admin.events.js';
 import { kafkaHeaders } from '../../../../shared/dist/messaging/request-context.js';
-import { connectProducer, producer } from '../../config/kafka.ts';
+import { connectProducer, producer, } from '../../config/kafka.ts';
 import logger from '../../config/logger.ts';
 
 // Shared Kafka producer wrapper for admin-service:

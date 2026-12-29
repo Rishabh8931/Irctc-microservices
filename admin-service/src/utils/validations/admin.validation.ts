@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BadRequestError } from '../errors.ts';
 
 // 24-hour "HH:mm" time string validator matching HTML <input type="time"> used in RouteManager.
 const TIME_HH_MM_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -164,4 +165,18 @@ export type UpdateTrainSchemaInput = z.infer<typeof updateTrainSchema>;
 export type CreateRouteSchemaInput = z.infer<typeof createRouteSchema>;
 export type CreateScheduleSchemaInput = z.infer<typeof createScheduleSchema>;
 export type ScheduleQueryInput = z.infer<typeof scheduleQuerySchema>;
+
+// Shared Zod validation helper: validation fail hone par generic ZodError ke bajay clear message ke sath
+// custom `BadRequestError` (400) throw karta hai taaki sabhi controllers me safeParse duplicate na ho.
+export function parseOrThrowBadRequest<T>(schema: z.ZodType<T>, input: unknown): T {
+  const result = schema.safeParse(input);
+  if (!result.success) {
+    const message = result.error.issues.map((issue) => issue.message).join(', ');
+    throw new BadRequestError(message || 'Invalid request payload', 'BAD_REQUEST', {
+      cause: result.error,
+    });
+  }
+
+  return result.data;
+}
 

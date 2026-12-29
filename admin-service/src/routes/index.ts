@@ -1,8 +1,9 @@
 import { Router } from 'express';
+import stationRouter from './station.routes.ts';
 
-// Central router for admin-service: aap apne stations, trains, routes, schedules routers yahan mount kar sakte hain.
+// Central router for admin-service: mounts station and upcoming train/route/schedule routers.
 const apiRouter = Router();
 
-// Register admin-service feature routers here.
+apiRouter.use(stationRouter);
 
 export default apiRouter;
