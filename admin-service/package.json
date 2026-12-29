@@ -10,7 +10,7 @@
     "start": "node dist/server.js",
     "dev": "npm run build:shared && npm run db:generate && tsx watch src/server.ts",
     "typecheck": "npm run build:shared && npm run db:generate && tsc --noEmit -p tsconfig.json",
-    "test": "echo \"No admin-service tests configured yet\" && exit 0",
+    "test": "tsx --test test/*.test.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev --name init",
     "db:studio": "prisma studio"

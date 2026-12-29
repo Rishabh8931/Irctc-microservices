@@ -21,8 +21,13 @@ export class PrismaService {
       throw new Error('DATABASE_URL must be configured');
     }
 
-    // Neon serverless Postgres ke liye adapter configure kar rahe hain
-    const adapter = new PrismaNeon({ connectionString: config.database.url });
+    // Neon serverless Postgres ke liye adapter configure kar rahe hain.
+    // Agar DATABASE_URL me ?schema=admin diya ho toh adapter ko bhi wahi schema pass karte hain taaki dusri services ke tables se conflict na ho.
+    const schema = new URL(config.database.url).searchParams.get('schema') ?? undefined;
+    const adapter = new PrismaNeon(
+      { connectionString: config.database.url },
+      schema ? { schema } : undefined,
+    );
 
     // Agar globalThis pe pehle se client bana hai (dev reload me) toh wahi reuse karo, warna naya banao
     this.client =

@@ -1,11 +1,134 @@
-// Prisma Client generator: yeh TypeScript client generate karta hai aur NodeNext imports ke liye .ts extension rakhta hai
+// Prisma Client generator: generates typed TypeScript client using .ts extensions for NodeNext
 generator client {
   provider            = "prisma-client"
   output              = "../src/generated/prisma"
   importFileExtension = "ts"
 }
 
-// Batata hai ki admin-service PostgreSQL database use karega (connection URL runtime pe prisma.config.ts / prisma.ts se aata hai)
+// PostgreSQL datasource (runtime URL in src/config/prisma.ts, CLI URL in prisma.config.ts)
 datasource db {
   provider = "postgresql"
+}
+
+// Railway stations master table
+model Station {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  code      String   @unique @db.VarChar(10)
+  city      String
+  state     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  routeStations RouteStation[]
+
+  // name and code already have unique indexes; index city for search/autocomplete
+  @@index([city])
+  @@map("stations")
+}
+
+// Train master & coach configuration (field names aligned with frontend TrainManager)
+model Train {
+  id          String   @id @default(uuid())
+  trainName   String
+  trainNumber String   @unique
+  coachName   String   @default("AC")
+  totalSeats  Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  seats     Seat[]
+  route     Route?
+  schedules Schedule[]
+
+  // trainNumber already has a unique index; index trainName for search
+  @@index([trainName])
+  @@map("trains")
+}
+
+enum SeatType {
+  LOWER
+  MIDDLE
+  UPPER
+  SIDE_LOWER
+  SIDE_UPPER
+}
+
+// Static physical seat layout template per train (per-date availability belongs in inventory-service)
+model Seat {
+  id         String   @id @default(uuid())
+  seatNumber Int
+  seatType   SeatType
+  isActive   Boolean  @default(true)
+  price      Decimal  @default(0.00) @db.Decimal(10, 2)
+  trainId    String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  train Train @relation(fields: [trainId], references: [id], onDelete: Cascade)
+
+  // trainId leading column optimizes both per-train lookups and seat uniqueness
+  @@unique([trainId, seatNumber])
+  @@index([trainId, seatType])
+  @@map("seats")
+}
+
+// 1-to-1 ordered route definition for a train
+model Route {
+  id        String   @id @default(uuid())
+  trainId   String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  train         Train          @relation(fields: [trainId], references: [id], onDelete: Cascade)
+  routeStations RouteStation[]
+
+  @@map("routes")
+}
+
+// Individual stops along a train's route template
+model RouteStation {
+  id                 String   @id @default(uuid())
+  routeId            String
+  stationId          String
+  // HH:mm strings (nullable because origin has no arrivalTime and destination has no departureTime)
+  arrivalTime        String?  @db.VarChar(5)
+  departureTime      String?  @db.VarChar(5)
+  // Day offset from departureDate (0 = same day, 1 = next day, etc. for overnight trains)
+  dayOffset          Int      @default(0)
+  sequenceNumber     Int
+  distanceFromOrigin Int      @default(0)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  route   Route   @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  station Station @relation(fields: [stationId], references: [id], onDelete: Cascade)
+
+  @@unique([routeId, stationId])
+  @@unique([routeId, sequenceNumber])
+  @@index([stationId])
+  @@map("route_stations")
+}
+
+enum ScheduleStatus {
+  ACTIVE
+  CANCELLED
+  DELAYED
+}
+
+// Specific calendar date runs for a train
+model Schedule {
+  id            String         @id @default(uuid())
+  trainId       String
+  departureDate DateTime       @db.Date
+  status        ScheduleStatus @default(ACTIVE)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  train Train @relation(fields: [trainId], references: [id], onDelete: Cascade)
+
+  // Unique covers (trainId, departureDate); index (departureDate, status) for date searches
+  @@unique([trainId, departureDate])
+  @@index([departureDate, status])
+  @@map("schedules")
 }
