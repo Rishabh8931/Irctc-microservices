@@ -16,7 +16,7 @@ import {
   invalidateCacheKeys,
   setCachedJson,
 } from '../utils/cache.ts';
-import { NotFoundError } from '../utils/errors.ts';
+import { ConflictError, NotFoundError } from '../utils/errors.ts';
 import { buildPaginationMeta } from '../utils/pagination.ts';
 
 export interface StationServiceDependencies {
@@ -61,9 +61,24 @@ export class StationService {
       ...data,
       code: data.code.trim().toUpperCase(),
     };
+
+    const existing = await this.stationRepository.findMany({
+      search: normalizedData.code,
+      page: 1,
+      limit: 1,
+      skip: 0,
+    });
+
+    if (existing.items.length > 0) {
+      throw new ConflictError('Station with this code already exists');
+    }
+
     const station = await this.stationRepository.create(normalizedData);
+    logger.info(`Station created with ID: ${station.id}`, { stationId: station.id, code: station.code });
     await setCachedJson(this.redis, ADMIN_CACHE_KEYS.stationById(station.id), station);
+
     await this.publishEventSafely('created', station);
+
     return station;
   }
 
@@ -130,7 +145,7 @@ export class StationService {
     action: 'created' | 'updated',
     station: StationDTO,
   ): Promise<void> {
-    try {
+    try { 
       const payload = toStationEvent(station);
       if (action === 'created') {
         await this.adminProducer.publishStationCreated(payload);
@@ -138,7 +153,7 @@ export class StationService {
         await this.adminProducer.publishStationUpdated(payload);
       }
     } catch (error) {
-      logger.warn(`Failed to publish station.${action} event to Kafka`, {
+      logger.error(`Failed to publish station.${action} event to Kafka`, {
         stationId: station.id,
         error: error instanceof Error ? error.message : String(error),
       });

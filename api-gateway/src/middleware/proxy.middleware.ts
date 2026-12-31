@@ -47,10 +47,18 @@ export function createServiceProxy(
     if (req.headers.host) {
       headers["x-forwarded-host"] = req.headers.host;
     }
+    // Verified userId & role aage microservices ko bhejte hain; agar verified nahi hai toh header delete kar dete hain
+    // taaki koi client fake x-user-id ya x-user-role: ADMIN header spoof na kar sake.
     if (req.userId) {
       headers["x-user-id"] = req.userId;
     } else {
       delete headers["x-user-id"];
+    }
+
+    if (req.userRole) {
+      headers["x-user-role"] = req.userRole;
+    } else {
+      delete headers["x-user-role"];
     }
 
     let clientAborted = false;

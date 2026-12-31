@@ -8,6 +8,12 @@ datasource db {
   provider = "postgresql"
 }
 
+// RBAC roles: naye users default USER bante hain; ADMIN sirf trusted seed/DB update se assign hota hai.
+enum Role {
+  USER
+  ADMIN
+}
+
 model User {
   id            String         @id @unique() @default(uuid())
   firstName     String
@@ -15,6 +21,7 @@ model User {
   email         String         @unique
   password      String?
   emailVerified Boolean        @default(false)
+  role          Role           @default(USER)
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   authProviders AuthProvider[]

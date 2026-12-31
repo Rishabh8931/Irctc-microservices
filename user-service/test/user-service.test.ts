@@ -19,6 +19,7 @@ function makeUser(overrides: Partial<User> = {}): User {
     email: 'ada@example.com',
     password: 'hashed-password',
     emailVerified: true,
+    role: 'USER',
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-02T00:00:00.000Z'),
     ...overrides,
@@ -77,6 +78,7 @@ test('getProfile returns cached profile from Redis without querying DB on cache 
     lastName: 'Lovelace',
     email: 'ada@example.com',
     emailVerified: true,
+    role: 'USER',
     createdAt: createdAt.toISOString(),
   });
 
@@ -96,6 +98,7 @@ test('getProfile returns cached profile from Redis without querying DB on cache 
     lastName: 'Lovelace',
     email: 'ada@example.com',
     emailVerified: true,
+    role: 'USER',
     createdAt,
   });
 });

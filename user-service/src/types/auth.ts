@@ -1,3 +1,5 @@
+import type { UserRole } from '../../../shared/dist/messaging/request-context.js';
+
 export interface PendingRegistrationMetadata {
   firstName: string;
   lastName: string;
@@ -11,6 +13,7 @@ export type VerifiedUser = {
   lastName: string;
   email: string;
   emailVerified: boolean;
+  role: UserRole;
   createdAt: Date;
 };
 

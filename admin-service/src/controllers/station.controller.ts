@@ -31,6 +31,7 @@ export class StationController {
     const payload = parseOrThrowBadRequest(createStationSchema, req.body);
     
     const station = await this.stationService.createStation(payload);
+   
 
     res.status(201).json(
       ApiResponse.created(station, { message: 'Station created successfully' }),

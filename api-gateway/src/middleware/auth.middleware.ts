@@ -1,16 +1,25 @@
 import type { Request, RequestHandler } from 'express';
 import jwt from 'jsonwebtoken';
 import asyncHandler from '../../../shared/dist/http/async-handler.js';
-import { InternalServerError, UnauthorizedError } from '../../../shared/dist/http/errors.js';
-import { setUserContext } from '../../../shared/dist/messaging/request-context.js';
+import {
+  ForbiddenError,
+  InternalServerError,
+  UnauthorizedError,
+} from '../../../shared/dist/http/errors.js';
+import {
+  isUserRole,
+  setUserContext,
+  type UserRole,
+} from '../../../shared/dist/messaging/request-context.js';
 import { config } from '../config/config.ts';
 import logger from '../config/logger.ts';
 
-// Extend Express Request type so downstream middleware/proxy knows the verified user ID.
+// Extend Express Request type so downstream middleware/proxy knows the verified user ID & RBAC role.
 declare global {
   namespace Express {
     interface Request {
       userId?: string;
+      userRole?: UserRole;
     }
   }
 }
@@ -76,11 +85,20 @@ export function createGatewayAuthMiddleware(
         throw new Error('Invalid token claims');
       }
 
+      const role = decoded.role === undefined ? 'USER' : decoded.role;
+      if (!isUserRole(role)) {
+        throw new Error('Invalid token role');
+      }
+
+      // Verified identity aur role ko request + AsyncLocalStorage me store karte hain taaki proxy upstream bhej sake.
       req.userId = decoded.sub;
+      req.userRole = role;
       req.headers['x-user-id'] = decoded.sub;
-      setUserContext({ userId: decoded.sub });
+      req.headers['x-user-role'] = role;
+      setUserContext({ userId: decoded.sub, role });
       logger.debug('Gateway JWT authenticated', {
         userId: decoded.sub,
+        role,
         method: req.method,
         path: req.originalUrl,
       });
@@ -98,4 +116,28 @@ export function createGatewayAuthMiddleware(
 
 // Default auth middleware instance configured from gateway env.
 export const requireAuth = createGatewayAuthMiddleware();
+
+// RBAC Guard: verify karta hai ki logged-in user ka role allowedRoles me hai, warna 403 ForbiddenError deta hai.
+export function requireRoles(...allowedRoles: UserRole[]): RequestHandler {
+  return (req, _res, next) => {
+    if (!req.userRole || !allowedRoles.includes(req.userRole)) {
+      logger.warn('Gateway RBAC rejected request', {
+        userId: req.userId,
+        userRole: req.userRole,
+        requiredRoles: allowedRoles,
+        method: req.method,
+        path: req.originalUrl,
+      });
+      next(
+        new ForbiddenError(
+          'You do not have permission to access this resource',
+          'FORBIDDEN',
+        ),
+      );
+      return;
+    }
+
+    next();
+  };
+}
 

@@ -10,12 +10,19 @@ const tokens = new AuthTokenService({
   refreshTokenTtlSeconds: 3600,
 });
 
-test('generates and verifies access and refresh tokens for a user', () => {
+test('generates and verifies access and refresh tokens for a user with RBAC role', () => {
   const accessToken = tokens.generateAccessToken('user-123');
+  const adminToken = tokens.generateAccessToken('admin-1', 'ADMIN');
   const refreshToken = tokens.generateRefreshToken('user-123');
 
   assert.deepEqual(tokens.verifyAccessToken(accessToken), {
     userId: 'user-123',
+    role: 'USER',
+    tokenType: 'access',
+  });
+  assert.deepEqual(tokens.verifyAccessToken(adminToken), {
+    userId: 'admin-1',
+    role: 'ADMIN',
     tokenType: 'access',
   });
   const verifiedRefreshToken = tokens.verifyRefreshToken(refreshToken);

@@ -1,3 +1,4 @@
+import { isUserRole } from '../../../shared/dist/messaging/request-context.js';
 import { config } from '../config/config.ts';
 import logger from '../config/logger.ts';
 import type { RedisService } from '../config/redis.ts';
@@ -10,7 +11,7 @@ export type ProfileCacheRedis = Pick<RedisService, 'get' | 'set' | 'del'>;
 
 /** Projects a Prisma User record onto the public VerifiedUser shape without sensitive fields. */
 export function toVerifiedUser(
-  user: Pick<User, 'id' | 'firstName' | 'lastName' | 'email' | 'emailVerified' | 'createdAt'>,
+  user: Pick<User, 'id' | 'firstName' | 'lastName' | 'email' | 'emailVerified' | 'role' | 'createdAt'>,
 ): VerifiedUser {
   return {
     id: user.id,
@@ -18,6 +19,7 @@ export function toVerifiedUser(
     lastName: user.lastName,
     email: user.email,
     emailVerified: user.emailVerified,
+    role: user.role,
     createdAt: user.createdAt,
   };
 }
@@ -42,6 +44,7 @@ export function parseCachedProfile(raw: string): VerifiedUser | null {
       typeof record.lastName !== 'string' ||
       typeof record.email !== 'string' ||
       record.emailVerified !== true ||
+      !isUserRole(record.role) ||
       !createdAt ||
       Number.isNaN(createdAt.getTime())
     ) {
@@ -54,6 +57,7 @@ export function parseCachedProfile(raw: string): VerifiedUser | null {
       lastName: record.lastName,
       email: record.email,
       emailVerified: record.emailVerified,
+      role: record.role,
       createdAt,
     };
   } catch {

@@ -4,7 +4,7 @@ import { config } from '../config/config.ts';
 import logger from '../config/logger.ts';
 import { redisService } from '../config/redis.ts';
 import { serviceRoutes, type ServiceRouteConfig } from '../services/services.ts';
-import { requireAuth } from '../middleware/auth.middleware.ts';
+import { requireAuth, requireRoles } from '../middleware/auth.middleware.ts';
 import { createServiceProxy } from '../middleware/proxy.middleware.ts';
 import { apiLimiter } from '../middleware/rate-limit.middleware.ts';
 import { getAllCircuitBreakerStatuses } from '../services/proxy.ts';
@@ -39,9 +39,14 @@ export function createGatewayRouter(options: CreateGatewayRouterOptions = {}): R
   router.use(rateLimiter);
 
   // Mount upstream proxy handlers without parsing JSON bodies so streams pass through intact.
+  // Agar route par allowedRoles set hai (jaise /admins -> ['ADMIN']), toh authMiddleware ke baad requireRoles guard bhi lagta hai.
   for (const route of routes) {
     const handlers: RequestHandler[] = route.requiresAuth
-      ? [authMiddleware, createServiceProxy(route)]
+      ? [
+          authMiddleware,
+          ...(route.allowedRoles?.length ? [requireRoles(...route.allowedRoles)] : []),
+          createServiceProxy(route),
+        ]
       : [createServiceProxy(route)];
     router.use(route.prefix, ...handlers);
   }

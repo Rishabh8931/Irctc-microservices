@@ -26,6 +26,7 @@ function createUserRepository(
     email: pendingRegistration.email,
     password: pendingRegistration.passwordHash,
     emailVerified: true,
+    role: 'USER',
     createdAt: new Date(),
     updatedAt: new Date(),
   };

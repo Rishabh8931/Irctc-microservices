@@ -5,6 +5,7 @@ import { requestContextMiddleware } from '../../shared/dist/messaging/request-co
 import { StationController } from '../src/controllers/station.controller.ts';
 import type { Station } from '../src/generated/prisma/client.ts';
 import errorHandler from '../src/middleware/error-handler.middleware.ts';
+import { requireAdminRole, requireUserContext } from '../src/middleware/context.middleware.ts';
 import { StationService } from '../src/services/station.service.ts';
 import { ConflictError, NotFoundError } from '../src/utils/errors.ts';
 
@@ -98,6 +99,7 @@ test('StationService caches on create, hits Redis on getStationById, and handles
 
   const service = createTestStationService({
     station: makeStation(),
+    stations: [],
     onRedisSet: (key, value) => {
       redisStore.set(key, value);
     },
@@ -166,6 +168,7 @@ test('StationController handles create, paginated list, getById, update, delete,
   const app = express();
   app.use(express.json());
   app.use(requestContextMiddleware);
+  app.use('/admins', requireUserContext, requireAdminRole);
   app.post('/admins/stations/station', controller.createStation);
   app.get('/admins/stations/station', controller.getStations);
   app.get('/admins/stations/station/:id', controller.getStationById);
@@ -182,10 +185,27 @@ test('StationController handles create, paginated list, getById, update, delete,
   const baseUrl = `http://127.0.0.1:${address.port}`;
 
   try {
+    // Missing gateway user context -> 401
+    const unauthRes = await fetch(`${baseUrl}/admins/stations/station`);
+    assert.equal(unauthRes.status, 401);
+    assert.equal((await unauthRes.json()).code, 'ACCESS_TOKEN_REQUIRED');
+
+    // Non-ADMIN role -> 403 FORBIDDEN
+    const forbiddenRes = await fetch(`${baseUrl}/admins/stations/station`, {
+      headers: { 'x-user-id': 'user-1', 'x-user-role': 'USER' },
+    });
+    assert.equal(forbiddenRes.status, 403);
+    assert.equal((await forbiddenRes.json()).code, 'FORBIDDEN');
+
+    const adminHeaders = {
+      'x-user-id': 'admin-1',
+      'x-user-role': 'ADMIN',
+    };
+
     // POST create -> 201 + uppercase code
     const createRes = await fetch(`${baseUrl}/admins/stations/station`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...adminHeaders },
       body: JSON.stringify({
         name: 'Howrah Junction',
         code: 'hwh',
@@ -200,7 +220,7 @@ test('StationController handles create, paginated list, getById, update, delete,
     // Duplicate -> 409
     const conflictRes = await fetch(`${baseUrl}/admins/stations/station`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...adminHeaders },
       body: JSON.stringify({
         name: 'New Delhi',
         code: 'ndls',
@@ -208,12 +228,12 @@ test('StationController handles create, paginated list, getById, update, delete,
       }),
     });
     assert.equal(conflictRes.status, 409);
-    assert.equal((await conflictRes.json()).code, 'STATION_ALREADY_EXISTS');
+    assert.equal((await conflictRes.json()).code, 'CONFLICT');
 
     // Invalid body -> 400 BadRequestError with readable validation message
     const invalidRes = await fetch(`${baseUrl}/admins/stations/station`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...adminHeaders },
       body: JSON.stringify({ name: 'A' }),
     });
     assert.equal(invalidRes.status, 400);
@@ -222,7 +242,9 @@ test('StationController handles create, paginated list, getById, update, delete,
     assert.match(invalidBody.message, /Station name must be at least 2 characters/);
 
     // GET list with search -> 200 with array data + pagination
-    const listRes = await fetch(`${baseUrl}/admins/stations/station?page=1&limit=10&search=kanpur`);
+    const listRes = await fetch(`${baseUrl}/admins/stations/station?page=1&limit=10&search=kanpur`, {
+      headers: adminHeaders,
+    });
     assert.equal(listRes.status, 200);
     const listBody = await listRes.json();
     assert.equal(listBody.data.length, 1);
@@ -230,14 +252,16 @@ test('StationController handles create, paginated list, getById, update, delete,
     assert.equal(listBody.pagination.totalItems, 1);
 
     // GET by id -> 200
-    const getRes = await fetch(`${baseUrl}/admins/stations/station/${SAMPLE_ID}`);
+    const getRes = await fetch(`${baseUrl}/admins/stations/station/${SAMPLE_ID}`, {
+      headers: adminHeaders,
+    });
     assert.equal(getRes.status, 200);
     assert.equal((await getRes.json()).data.code, 'NDLS');
 
     // PATCH update -> 200
     const patchRes = await fetch(`${baseUrl}/admins/stations/station/${SAMPLE_ID}`, {
       method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...adminHeaders },
       body: JSON.stringify({ city: 'Delhi NCR' }),
     });
     assert.equal(patchRes.status, 200);
@@ -246,6 +270,7 @@ test('StationController handles create, paginated list, getById, update, delete,
     // DELETE -> 200
     const deleteRes = await fetch(`${baseUrl}/admins/stations/station/${SAMPLE_ID}`, {
       method: 'DELETE',
+      headers: adminHeaders,
     });
     assert.equal(deleteRes.status, 200);
     assert.equal((await deleteRes.json()).success, true);

@@ -6,7 +6,7 @@ import hpp from 'hpp';
 import { ApiResponse } from '../../shared/dist/http/api-response.js';
 import { requestContextMiddleware } from '../../shared/dist/messaging/request-context.js';
 import { config } from './config/config.ts';
-import { requireUserContext } from './middleware/context.middleware.ts';
+import { requireAdminRole, requireUserContext } from './middleware/context.middleware.ts';
 import corsMiddleware from './middleware/cors.middleware.ts';
 import errorHandler from './middleware/error-handler.middleware.ts';
 import notFoundHandler from './middleware/not-found.middleware.ts';
@@ -47,8 +47,8 @@ app.get('/health', (_req, res) => {
 });
 
 // /admins prefix api-gateway aur frontend ke URLs se match karta hai.
-// Har request pehle rate-limit check karti hai, phir verified gateway user context check karke feature routes par jati hai.
-app.use('/admins', apiLimiter, requireUserContext, apiRouter);
+// Har request pehle rate-limit check karti hai, phir gateway user context (401) + ADMIN role (403) verify karke routes par jati hai.
+app.use('/admins', apiLimiter, requireUserContext, requireAdminRole, apiRouter);
 
 // Unmatched routes ko 404 aur thrown errors ko consistent JSON response me convert karta hai (hamesha end me lagte hain)
 app.use(notFoundHandler);

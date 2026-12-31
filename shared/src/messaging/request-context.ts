@@ -27,8 +27,19 @@ export interface AxiosLike {
   };
 }
 
+// Supported RBAC roles across all IRCTC microservices.
+export type UserRole = 'USER' | 'ADMIN';
+
+export const USER_ROLES: readonly UserRole[] = ['USER', 'ADMIN'] as const;
+
+export function isUserRole(value: unknown): value is UserRole {
+  return value === 'USER' || value === 'ADMIN';
+}
+
+// Authenticated user metadata forwarded from api-gateway to downstream services.
 export interface UserContext {
   userId: string;
+  role?: UserRole;
 }
 
 interface RequestContext {
@@ -40,6 +51,7 @@ const storage = new AsyncLocalStorage<RequestContext>();
 
 const HEADER = 'x-request-id';
 const USER_ID_HEADER = 'x-user-id';
+const USER_ROLE_HEADER = 'x-user-role';
 
 const VALID_ID = /^[A-Za-z0-9._:-]{1,128}$/;
 
@@ -47,10 +59,12 @@ export const getRequestId = (): string | undefined => {
   return storage.getStore()?.requestId;
 };
 
+// Returns the authenticated user's { userId, role } stored in the current request's AsyncLocalStorage.
 export const getUserContext = (): UserContext | undefined => {
   return storage.getStore()?.user;
 };
 
+// Updates the current request's user context inside AsyncLocalStorage (used by api-gateway after JWT verification).
 export const setUserContext = (user: UserContext): void => {
   const store = storage.getStore();
   if (store) {
@@ -60,7 +74,7 @@ export const setUserContext = (user: UserContext): void => {
 
 /**
  * Express middleware: adopt or create the id, expose it,
- * capture forwarded user context, and run the request inside AsyncLocalStorage.
+ * capture forwarded user context (`x-user-id` & `x-user-role`), and run the request inside AsyncLocalStorage.
  */
 export function requestContextMiddleware(
   req: Request,
@@ -75,9 +89,16 @@ export function requestContextMiddleware(
       : randomUUID();
 
   const incomingUserId = req.headers[USER_ID_HEADER];
+  const incomingRole = req.headers[USER_ROLE_HEADER];
+  const parsedRole =
+    typeof incomingRole === 'string' ? incomingRole.trim().toUpperCase() : undefined;
+
   const user: UserContext | undefined =
     typeof incomingUserId === 'string' && incomingUserId.trim().length > 0
-      ? { userId: incomingUserId.trim() }
+      ? {
+          userId: incomingUserId.trim(),
+          ...(isUserRole(parsedRole) ? { role: parsedRole } : {}),
+        }
       : undefined;
 
   req.requestId = requestId;

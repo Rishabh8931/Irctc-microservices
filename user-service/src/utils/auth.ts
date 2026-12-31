@@ -1,12 +1,14 @@
 import jwt from 'jsonwebtoken';
 import { config } from '../config/config.ts';
 import { UnauthorizedError } from '../../../shared/dist/http/errors.js';
+import { isUserRole, type UserRole } from '../../../shared/dist/messaging/request-context.js';
 
 const MIN_SECRET_LENGTH = 32;
 const TOKEN_ISSUER = 'irctc-user-service';
 
 export interface AuthTokenPayload {
   userId: string;
+  role?: UserRole;
   jti?: string;
   tokenType: 'access' | 'refresh';
 }
@@ -46,9 +48,18 @@ function readTokenPayload(
       throw new Error('Invalid token claims');
     }
 
+    // Access tokens carry RBAC role; reject access tokens whose role claim is tampered or invalid.
+    const role =
+      expectedType === 'access'
+        ? isUserRole(decoded.role)
+          ? decoded.role
+          : 'USER'
+        : undefined;
+
     return {
       userId: decoded.sub,
       tokenType: expectedType,
+      ...(role !== undefined ? { role } : {}),
       ...(typeof decoded.jti === 'string' ? { jti: decoded.jti } : {}),
     };
   } catch {
@@ -66,13 +77,15 @@ export class AuthTokenService {
     this.tokenConfig = tokenConfig;
   }
 
-  generateAccessToken(userId: string): string {
+  // Access token JWT me userId ke sath RBAC role claim bhi sign karta hai taaki api-gateway role check kar sake.
+  generateAccessToken(userId: string, role: UserRole = 'USER'): string {
     if (!userId.trim()) {
       throw new TypeError('userId is required to generate an access token');
     }
 
     const payload: AuthTokenPayload = {
       userId,
+      role,
       tokenType: 'access',
     };
 

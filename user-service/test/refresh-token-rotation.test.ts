@@ -12,6 +12,7 @@ const user: User = {
   email: 'ada@example.com',
   password: 'stored-hash',
   emailVerified: true,
+  role: 'USER',
   createdAt: new Date('2025-01-01T00:00:00.000Z'),
   updatedAt: new Date('2025-01-02T00:00:00.000Z'),
 };

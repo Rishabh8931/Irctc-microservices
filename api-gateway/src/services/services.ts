@@ -1,3 +1,4 @@
+import type { UserRole } from '../../../shared/dist/messaging/request-context.js';
 import { config } from '../config/config.ts';
 
 export interface ServiceRouteConfig {
@@ -5,6 +6,8 @@ export interface ServiceRouteConfig {
   readonly target: string;
   readonly serviceName: string;
   readonly requiresAuth: boolean;
+  // Optional RBAC allowlist: agar set ho toh sirf listed roles hi is route prefix ko access kar sakte hain.
+  readonly allowedRoles?: readonly UserRole[];
 }
 
 /**
@@ -46,12 +49,13 @@ export const serviceRoutes: readonly ServiceRouteConfig[] = Object.freeze([
     serviceName: 'booking-service',
     requiresAuth: true,
   }),
-  // Protected admin management routes (stations, trains, routes, schedules).
+  // Protected admin management routes — JWT ke sath ADMIN role hona zaroori hai (403 otherwise).
   Object.freeze({
     prefix: '/admins',
     target: config.services.admin,
     serviceName: 'admin-service',
     requiresAuth: true,
+    allowedRoles: Object.freeze(['ADMIN'] as const),
   }),
 ]);
 

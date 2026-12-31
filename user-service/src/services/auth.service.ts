@@ -131,14 +131,7 @@ private readonly notificationProducer: AuthServiceDependencies["notificationProd
       );
     }
 
-    return {
-      id: user.id,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      email: user.email,
-      emailVerified: user.emailVerified,
-      createdAt: user.createdAt,
-    };
+    return toVerifiedUser(user);
   }
 
   async login({
@@ -175,7 +168,8 @@ private readonly notificationProducer: AuthServiceDependencies["notificationProd
     user: User,
     deviceId: string,
   ): Promise<LoggedInUserType> {
-    const accessToken = this.authTokenService.generateAccessToken(user.id);
+    // DB se aaya user.role access token JWT me embed karte hain (default USER / ADMIN).
+    const accessToken = this.authTokenService.generateAccessToken(user.id, user.role);
     const refreshToken = this.authTokenService.generateRefreshToken(user.id);
     const { jti } = this.authTokenService.verifyRefreshToken(refreshToken);
 
@@ -231,7 +225,8 @@ private readonly notificationProducer: AuthServiceDependencies["notificationProd
       );
     }
 
-    const accessToken = this.authTokenService.generateAccessToken(user.id);
+    // Refresh par DB se fresh user fetch hota hai, isliye updated role naye access token me aa jata hai.
+    const accessToken = this.authTokenService.generateAccessToken(user.id, user.role);
     const nextRefreshToken = this.authTokenService.generateRefreshToken(user.id);
     const nextTokenPayload =
       this.authTokenService.verifyRefreshToken(nextRefreshToken);

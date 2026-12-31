@@ -1,8 +1,9 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/auth.store';
 
-export default function ProtectedRoute() {
-  const { isAuthenticated, isLoading } = useAuthStore();
+// Guards routes by authentication status and optional RBAC role allowlist (`allowedRoles`).
+export default function ProtectedRoute({ allowedRoles }) {
+  const { user, isAuthenticated, isLoading } = useAuthStore();
   const location = useLocation();
 
   if (isLoading) {
@@ -15,6 +16,11 @@ export default function ProtectedRoute() {
 
   if (!isAuthenticated) {
     return <Navigate to={`/login?redirect=${encodeURIComponent(location.pathname)}`} replace />;
+  }
+
+  // Logged-in user ke paas required role nahi hai (e.g. USER accessing /admin) toh home page par redirect karo.
+  if (allowedRoles?.length && !allowedRoles.includes(user?.role)) {
+    return <Navigate to="/" replace />;
   }
 
   return <Outlet />;

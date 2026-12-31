@@ -129,6 +129,7 @@ test('API gateway serves /health, returns 404, enforces auth middleware, and pro
     url?: string;
     requestId?: string | string[];
     userId?: string | string[];
+    userRole?: string | string[];
     body: string;
   } | undefined;
 
@@ -141,6 +142,7 @@ test('API gateway serves /health, returns 404, enforces auth middleware, and pro
         url: req.url,
         requestId: req.headers['x-request-id'],
         userId: req.headers['x-user-id'],
+        userRole: req.headers['x-user-role'],
         body: Buffer.concat(chunks).toString('utf8'),
       };
       res.setHeader('set-cookie', 'access_token=abc; HttpOnly');
@@ -168,6 +170,13 @@ test('API gateway serves /health, returns 404, enforces auth middleware, and pro
         serviceName: 'mock-user-service',
         requiresAuth: true,
       },
+      {
+        prefix: '/admins',
+        target: upstreamUrl,
+        serviceName: 'mock-admin-service',
+        requiresAuth: true,
+        allowedRoles: ['ADMIN'],
+      },
     ],
   });
 
@@ -190,6 +199,9 @@ test('API gateway serves /health, returns 404, enforces auth middleware, and pro
       headers: {
         'content-type': 'application/json',
         'x-request-id': 'req-gw-123',
+        // Attempted header spoofing on public route should be stripped before upstream sees it.
+        'x-user-id': 'spoofed-id',
+        'x-user-role': 'ADMIN',
       },
       body: JSON.stringify({ email: 'ada@example.com' }),
     });
@@ -200,6 +212,8 @@ test('API gateway serves /health, returns 404, enforces auth middleware, and pro
     assert.equal(receivedRequest?.method, 'POST');
     assert.equal(receivedRequest?.url, '/api/v1/auth/login?from=test');
     assert.equal(receivedRequest?.requestId, 'req-gw-123');
+    assert.equal(receivedRequest?.userId, undefined);
+    assert.equal(receivedRequest?.userRole, undefined);
     assert.equal(receivedRequest?.body, JSON.stringify({ email: 'ada@example.com' }));
 
     const missingAuthRes = await fetch(`${gatewayUrl}/api/v1/users/profile`);
@@ -213,7 +227,7 @@ test('API gateway serves /health, returns 404, enforces auth middleware, and pro
     assert.equal((await badAuthRes.json()).code, 'INVALID_ACCESS_TOKEN');
 
     const validToken = jwt.sign(
-      { userId: 'user-42', tokenType: 'access' },
+      { userId: 'user-42', role: 'USER', tokenType: 'access' },
       testSecret,
       { algorithm: 'HS256', subject: 'user-42', issuer: 'irctc-user-service', expiresIn: 60 },
     );
@@ -222,6 +236,27 @@ test('API gateway serves /health, returns 404, enforces auth middleware, and pro
     });
     assert.equal(authedRes.status, 200);
     assert.equal(receivedRequest?.userId, 'user-42');
+    assert.equal(receivedRequest?.userRole, 'USER');
+
+    // RBAC: USER accessing /admins -> 403 FORBIDDEN
+    const forbiddenAdminRes = await fetch(`${gatewayUrl}/admins/stations/station`, {
+      headers: { authorization: `Bearer ${validToken}` },
+    });
+    assert.equal(forbiddenAdminRes.status, 403);
+    assert.equal((await forbiddenAdminRes.json()).code, 'FORBIDDEN');
+
+    // RBAC: ADMIN accessing /admins -> 200 + x-user-role: ADMIN forwarded
+    const adminToken = jwt.sign(
+      { userId: 'admin-1', role: 'ADMIN', tokenType: 'access' },
+      testSecret,
+      { algorithm: 'HS256', subject: 'admin-1', issuer: 'irctc-user-service', expiresIn: 60 },
+    );
+    const allowedAdminRes = await fetch(`${gatewayUrl}/admins/stations/station`, {
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(allowedAdminRes.status, 200);
+    assert.equal(receivedRequest?.userId, 'admin-1');
+    assert.equal(receivedRequest?.userRole, 'ADMIN');
   } finally {
     await Promise.all([closeServer(gateway), closeServer(upstream)]);
   }
