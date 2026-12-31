@@ -103,6 +103,7 @@ private readonly notificationProducer: AuthServiceDependencies["notificationProd
       );
     }
 
+    logger.info("Registration OTP dispatched", { email: userData.email, ttlMinutes });
     return { otpSessionId };
   }
 
@@ -131,6 +132,7 @@ private readonly notificationProducer: AuthServiceDependencies["notificationProd
       );
     }
 
+    logger.info("User verified and registered", { userId: user.id, role: user.role });
     return toVerifiedUser(user);
   }
 
@@ -142,6 +144,7 @@ private readonly notificationProducer: AuthServiceDependencies["notificationProd
     const user = await this.userRepository.findByEmail(email);
 
     if (!user?.password) {
+      logger.warn("Login failed: account missing or password not set", { email });
       throw new AppErrors(
         "Invalid email or password",
         401,
@@ -154,6 +157,7 @@ private readonly notificationProducer: AuthServiceDependencies["notificationProd
       user.password,
     );
     if (!doesPasswordMatch) {
+      logger.warn("Login failed: invalid password", { userId: user.id });
       throw new AppErrors(
         "Invalid email or password",
         401,
@@ -161,6 +165,7 @@ private readonly notificationProducer: AuthServiceDependencies["notificationProd
       );
     }
 
+    logger.info("User logged in", { userId: user.id, role: user.role, method: "password" });
     return this.createSession(user, deviceId);
   }
 
@@ -211,6 +216,9 @@ private readonly notificationProducer: AuthServiceDependencies["notificationProd
     const refreshTokenKey = `refresh:${tokenPayload.userId}:${deviceId}`;
     const storedTokenId = await this.redis.get(refreshTokenKey);
     if (storedTokenId !== tokenPayload.jti) {
+      logger.warn("Refresh token rejected: missing or revoked in Redis", {
+        userId: tokenPayload.userId,
+      });
       throw new UnauthorizedError(
         "Session has been expired or refresh token has been revoked",
         "REFRESH_TOKEN_REVOKED",
@@ -254,6 +262,7 @@ private readonly notificationProducer: AuthServiceDependencies["notificationProd
 
     const profile = toVerifiedUser(user);
     await cacheUserProfile(this.redis, profile);
+    logger.info("Refresh token rotated", { userId: user.id, role: user.role });
 
     return {
       accessToken,
@@ -322,6 +331,11 @@ private readonly notificationProducer: AuthServiceDependencies["notificationProd
       }
     }
 
+    logger.info("Google sign-in verified", {
+      userId: user.id,
+      role: user.role,
+      isNewUser,
+    });
     return this.createSession(user, deviceId);
   }
 }

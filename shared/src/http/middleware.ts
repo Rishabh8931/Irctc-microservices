@@ -5,6 +5,8 @@ import { AppError, NotFoundError } from './errors.js';
 export interface HttpLogger {
   log(level: string, message: string, meta?: Record<string, unknown>): unknown;
   info(message: string, meta?: Record<string, unknown>): unknown;
+  warn?(message: string, meta?: Record<string, unknown>): unknown;
+  debug?(message: string, meta?: Record<string, unknown>): unknown;
   error(message: string, meta?: Record<string, unknown>): unknown;
 }
 
@@ -141,10 +143,11 @@ function normalizeError(error: unknown, environment: string): NormalizedError {
 function redactSensitiveText(value: string): string {
   return value
     .replace(
-      /(["']?(?:password|passphrase|otp|access[_ -]?token|refresh[_ -]?token|authorization|cookie|secret|api[_ -]?key|client[_ -]?secret)["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;}]+)/gi,
+      /(["']?(?:password|passphrase|otp|access[_ -]?token|refresh[_ -]?token|id[_ -]?token|authorization|cookie|secret|api[_ -]?key|client[_ -]?secret)["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;}]+)/gi,
       '$1"[REDACTED]"',
     )
-    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [REDACTED]');
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [REDACTED]')
+    .replace(/([a-z][a-z0-9+.-]*:\/\/[^:\s/]+:)([^@\s/]+)(@)/gi, '$1[REDACTED]$3');
 }
 
 function safeString(value: unknown): string {
@@ -229,17 +232,51 @@ export const notFoundHandler: RequestHandler = (_req, _res, next) => {
   next(new NotFoundError('Route not found'));
 };
 
+function elapsedMs(startNs: bigint): number {
+  return Number((Number(process.hrtime.bigint() - startNs) / 1e6).toFixed(2));
+}
+
+// Logs request start (debug), completion with status-appropriate severity & hrtime duration, and client aborts.
 export function createRequestLogger(logger: HttpLogger): RequestHandler {
   return (req, res, next) => {
-    const start = Date.now();
+    const startNs = process.hrtime.bigint();
+    const requestPath = resolveRoutePath(req as Parameters<ErrorRequestHandler>[1]);
+    const ip = req.ip;
+    const userAgent = req.get('user-agent');
+    let finished = false;
+
+    logger.debug?.('Incoming request', {
+      method: req.method,
+      path: req.originalUrl || requestPath,
+      ip,
+      ...(userAgent ? { userAgent } : {}),
+    });
 
     res.on('finish', () => {
-      logger.info('Request completed', {
+      finished = true;
+      const statusCode = res.statusCode;
+      const level = statusCode >= 500 ? 'error' : statusCode >= 400 ? 'warn' : 'info';
+      const contentLength = res.getHeader('content-length');
+
+      logger.log(level, 'Request completed', {
         method: req.method,
         path: resolveRoutePath(req as Parameters<ErrorRequestHandler>[1]),
-        statusCode: res.statusCode,
-        durationMs: Date.now() - start,
+        statusCode,
+        durationMs: elapsedMs(startNs),
+        ...(ip ? { ip } : {}),
+        ...(contentLength !== undefined ? { contentLength } : {}),
       });
+    });
+
+    res.on('close', () => {
+      if (!finished) {
+        logger.warn?.('Request aborted by client', {
+          method: req.method,
+          path: req.originalUrl || requestPath,
+          durationMs: elapsedMs(startNs),
+          ...(ip ? { ip } : {}),
+        });
+      }
     });
 
     next();

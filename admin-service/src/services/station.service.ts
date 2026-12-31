@@ -98,6 +98,7 @@ export class StationService {
     const cacheKey = ADMIN_CACHE_KEYS.stationById(id);
     const cached = await getCachedJson<StationDTO>(this.redis, cacheKey);
     if (cached) {
+      logger.debug('Station cache hit', { stationId: id });
       return {
         ...cached,
         createdAt: new Date(cached.createdAt),
@@ -105,6 +106,7 @@ export class StationService {
       };
     }
 
+    logger.debug('Station cache miss; querying DB', { stationId: id });
     const station = await this.stationRepository.findById(id);
     if (!station) {
       throw new NotFoundError('Station not found', 'STATION_NOT_FOUND');
@@ -126,6 +128,7 @@ export class StationService {
     }
 
     await setCachedJson(this.redis, ADMIN_CACHE_KEYS.stationById(id), updated);
+    logger.info('Station updated', { stationId: updated.id, code: updated.code });
     await this.publishEventSafely('updated', updated);
     return updated;
   }
@@ -138,6 +141,7 @@ export class StationService {
     }
 
     await invalidateCacheKeys(this.redis, [ADMIN_CACHE_KEYS.stationById(id)]);
+    logger.info('Station deleted', { stationId: id });
   }
 
   // Best-effort Kafka publish: agar local dev me Kafka broker down ho toh DB operation roll back/fail nahi hota.

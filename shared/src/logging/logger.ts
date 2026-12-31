@@ -1,15 +1,18 @@
-import { createLogger, format, transports, type Logger } from 'winston';
-import { getRequestId } from '../messaging/request-context.js';
+import { createLogger, format, transports, type Logger, type transport } from 'winston';
+import { getRequestId, getUserContext } from '../messaging/request-context.js';
 
 export interface ServiceLoggerOptions {
   serviceName: string;
   level: string;
   environment?: string;
   pretty?: boolean;
+  // Optional custom transports (useful in unit tests to capture formatted logs without patching stdout).
+  transports?: transport[];
 }
 
+// Keys redacted automatically from any log metadata object (case-insensitive).
 const SENSITIVE_KEY_PATTERN =
-  /^(password|passphrase|otp|token|access_?token|refresh_?token|hmac_?secret|secret|api_?key|client_?secret|authorization|cookie|smtp_?password)$/i;
+  /^(password|passphrase|otp|token|id_?token|access_?token|refresh_?token|hmac_?secret|secret|api_?key|x-api-key|client_?secret|authorization|cookie|set-cookie|smtp_?password|session_?id|otp_?session_?id|credential|private_?key|connection_?string|database_?url|direct_?url)$/i;
 
 const LEVEL_COLORS: Readonly<Record<string, string>> = {
   error: '\x1b[31m', // red
@@ -31,12 +34,25 @@ const RESERVED_LOG_KEYS = new Set([
   'message',
   'service',
   'requestId',
+  'userId',
+  'userRole',
   'stack',
   'splat',
 ]);
 
-// Recursively redact sensitive fields before serializing log metadata.
+// Scrubs inline Bearer tokens and URL credentials (e.g. postgresql://user:pass@host) from arbitrary strings.
+function redactStringSecrets(value: string): string {
+  return value
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [REDACTED]')
+    .replace(/([a-z][a-z0-9+.-]*:\/\/[^:\s/]+:)([^@\s/]+)(@)/gi, '$1[REDACTED]$3');
+}
+
+// Recursively redact sensitive fields and inline secrets before serializing log metadata.
 function redactValue(value: unknown, seen = new WeakSet<object>()): unknown {
+  if (typeof value === 'string') {
+    return redactStringSecrets(value);
+  }
+
   if (value === null || typeof value !== 'object') {
     return value;
   }
@@ -44,8 +60,8 @@ function redactValue(value: unknown, seen = new WeakSet<object>()): unknown {
   if (value instanceof Error) {
     return {
       name: value.name,
-      message: value.message,
-      stack: value.stack,
+      message: redactStringSecrets(value.message),
+      stack: value.stack ? redactStringSecrets(value.stack) : undefined,
     };
   }
 
@@ -67,17 +83,33 @@ function redactValue(value: unknown, seen = new WeakSet<object>()): unknown {
   return output;
 }
 
-// Attach active AsyncLocalStorage correlation ID to every log record.
-const attachRequestId = format((info) => {
+// Automatically attach active AsyncLocalStorage requestId and gateway user context (userId, userRole) to every log.
+const attachRequestContext = format((info) => {
   const requestId = getRequestId();
-  if (requestId) {
+  if (requestId && !info.requestId) {
     info.requestId = requestId;
   }
+
+  const user = getUserContext();
+  if (user?.userId && !info.userId) {
+    info.userId = user.userId;
+  }
+  if (user?.role && !info.userRole) {
+    info.userRole = user.role;
+  }
+
   return info;
 });
 
 // Redact sensitive keys on top-level and nested metadata objects.
 const redactMetadata = format((info) => {
+  if (typeof info.message === 'string') {
+    info.message = redactStringSecrets(info.message);
+  }
+  if (typeof info.stack === 'string') {
+    info.stack = redactStringSecrets(info.stack);
+  }
+
   for (const key of Object.keys(info)) {
     if (RESERVED_LOG_KEYS.has(key)) {
       continue;
@@ -160,6 +192,14 @@ function createPrettyFormat() {
       typeof record.requestId === 'string' && record.requestId.length > 0
         ? ` ${ANSI_DIM}[req:${record.requestId}]${ANSI_RESET}`
         : '';
+    const userBadge =
+      typeof record.userId === 'string' && record.userId.length > 0
+        ? ` ${ANSI_DIM}[user:${record.userId}${
+            typeof record.userRole === 'string' && record.userRole.length > 0
+              ? `:${record.userRole}`
+              : ''
+          }]${ANSI_RESET}`
+        : '';
     const message = String(record.message ?? '');
     const metaString = formatMetaPairs(record);
     const metaSuffix = metaString ? `  ${ANSI_DIM}${metaString}${ANSI_RESET}` : '';
@@ -168,7 +208,7 @@ function createPrettyFormat() {
     const header =
       `${ANSI_DIM}${timestamp}${ANSI_RESET} ` +
       `${levelColor}${levelLabel}${ANSI_RESET} ` +
-      `${ANSI_CYAN}[${service}]${ANSI_RESET}${requestId} ` +
+      `${ANSI_CYAN}[${service}]${ANSI_RESET}${requestId}${userBadge} ` +
       `${message}${metaSuffix}`;
 
     return stack ? `${header}\n${ANSI_DIM}${stack}${ANSI_RESET}` : header;
@@ -196,6 +236,7 @@ export function createServiceLogger({
   level,
   environment = process.env.NODE_ENV?.trim() || 'development',
   pretty,
+  transports: customTransports,
 }: ServiceLoggerOptions): Logger {
   const usePretty = resolvePrettyMode(environment, pretty);
 
@@ -203,7 +244,7 @@ export function createServiceLogger({
     level,
     defaultMeta: { service: serviceName },
     format: format.combine(
-      attachRequestId(),
+      attachRequestContext(),
       format.errors({ stack: true }),
       redactMetadata(),
       format.timestamp({
@@ -211,6 +252,27 @@ export function createServiceLogger({
       }),
       usePretty ? createPrettyFormat() : format.json(),
     ),
-    transports: [new transports.Console()],
+    transports: customTransports ?? [new transports.Console()],
+  });
+}
+
+const registeredLoggers = new WeakSet<Logger>();
+
+// Logs process-wide unhandled rejections and uncaught exceptions before Node terminates or hides them.
+export function registerProcessErrorLogging(logger: Logger): void {
+  if (registeredLoggers.has(logger)) {
+    return;
+  }
+  registeredLoggers.add(logger);
+
+  process.on('unhandledRejection', (reason) => {
+    logger.error('Unhandled Promise rejection', {
+      error: reason instanceof Error ? reason : { message: String(reason) },
+    });
+  });
+
+  process.on('uncaughtException', (error) => {
+    logger.error('Uncaught exception', { error });
+    process.exitCode = 1;
   });
 }

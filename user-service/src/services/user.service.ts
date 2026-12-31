@@ -1,4 +1,5 @@
 import { UnauthorizedError } from '../../../shared/dist/http/errors.js';
+import logger from '../config/logger.ts';
 import type { RedisService } from '../config/redis.ts';
 import type { UserRepository } from '../repository/user.repository.ts';
 import type { VerifiedUser } from '../types/auth.ts';
@@ -27,9 +28,11 @@ export class UserService {
   async getProfile(userId: string): Promise<VerifiedUser> {
     const cachedProfile = await readCachedUserProfile(this.redis, userId);
     if (cachedProfile) {
+      logger.debug('User profile cache hit', { userId });
       return cachedProfile;
     }
 
+    logger.debug('User profile cache miss; querying DB', { userId });
     const user = await this.userRepository.findById(userId);
     if (!user || !user.emailVerified) {
       throw new UnauthorizedError(
@@ -65,6 +68,7 @@ export class UserService {
 
     const profile = toVerifiedUser(updatedUser);
     await cacheUserProfile(this.redis, profile);
+    logger.info('User profile updated', { userId });
     return profile;
   }
 
@@ -78,5 +82,6 @@ export class UserService {
     }
 
     await invalidateCachedUser(this.redis, userId, deviceId);
+    logger.info('User profile deleted', { userId });
   }
 }

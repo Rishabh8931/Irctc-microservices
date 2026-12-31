@@ -1,9 +1,12 @@
+import { registerProcessErrorLogging } from '../../shared/dist/logging/logger.js';
 import app from './app.ts';
 import { config } from './config/config.ts';
 import { disconnectProducer } from './config/kafka.ts';
 import logger from './config/logger.ts';
 import { prismaService } from './config/prisma.ts';
 import { redisService } from './config/redis.ts';
+
+registerProcessErrorLogging(logger);
 
 // Helper jo shutdown ya startup-crash hone par Redis, Prisma aur Kafka ko ek sath cleanly band karta hai
 const closeResources = async (): Promise<void> => {

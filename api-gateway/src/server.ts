@@ -1,8 +1,11 @@
+import { registerProcessErrorLogging } from '../../shared/dist/logging/logger.js';
 import app from './app.ts';
 import { config } from './config/config.ts';
 import logger from './config/logger.ts';
 import { redisService } from './config/redis.ts';
 import { serviceRoutes } from './services/services.ts';
+
+registerProcessErrorLogging(logger);
 
 // Boots Redis, starts the HTTP gateway listener, and handles graceful SIGINT/SIGTERM shutdown.
 const startServer = async (): Promise<void> => {

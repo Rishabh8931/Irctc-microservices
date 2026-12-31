@@ -1,8 +1,11 @@
+import { registerProcessErrorLogging } from '../../shared/dist/logging/logger.js';
 import app from './app.ts';
 import { config } from './config/config.ts';
 import logger from './config/logger.ts';
 import { prismaService } from './config/prisma.ts';
 import { redisService } from './config/redis.ts';
+
+registerProcessErrorLogging(logger);
 
 
 const startServer = async (): Promise<void> => {

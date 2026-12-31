@@ -1,7 +1,10 @@
 import http from 'node:http';
+import { registerProcessErrorLogging } from '../../shared/dist/logging/logger.js';
 import { config } from './config/config.ts';
 import logger from './config/logger.ts';
 import { notificationConsumer } from './kafka/consumer/notification.consumer.ts';
+
+registerProcessErrorLogging(logger);
 
 // Lightweight HTTP server exposing GET /health so Docker/orchestrators can probe consumer readiness.
 function createHealthServer(): http.Server {
