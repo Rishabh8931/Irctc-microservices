@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildPaginationMeta, parsePagination } from '../src/utils/pagination.ts';
-import {
-  createRouteSchema,
-  createScheduleSchema,
-  createTrainSchema,
-} from '../src/utils/validations/admin.validation.ts';
+import { createRouteSchema } from '../src/utils/validations/route.validation.ts';
+import { createScheduleSchema } from '../src/utils/validations/schedule.validation.ts';
 import { createStationSchema } from '../src/utils/validations/station.validation.ts';
+import { createTrainSchema } from '../src/utils/validations/train.validation.ts';
 
 test('parsePagination clamps limits and computes skip offset', () => {
   assert.deepEqual(parsePagination('2', '15'), { page: 2, limit: 15, skip: 15 });
