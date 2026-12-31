@@ -4,9 +4,9 @@ import { buildPaginationMeta, parsePagination } from '../src/utils/pagination.ts
 import {
   createRouteSchema,
   createScheduleSchema,
-  createStationSchema,
   createTrainSchema,
 } from '../src/utils/validations/admin.validation.ts';
+import { createStationSchema } from '../src/utils/validations/station.validation.ts';
 
 test('parsePagination clamps limits and computes skip offset', () => {
   assert.deepEqual(parsePagination('2', '15'), { page: 2, limit: 15, skip: 15 });

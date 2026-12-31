@@ -3,12 +3,14 @@ import type { StationService } from '../services/station.service.ts';
 import { ApiResponse, asyncHandler } from '../utils/asyncHandler.ts';
 import { parsePagination } from '../utils/pagination.ts';
 import {
-  createStationSchema,
   parseOrThrowBadRequest,
-  stationQuerySchema,
-  updateStationSchema,
   uuidParamSchema,
 } from '../utils/validations/admin.validation.ts';
+import {
+  createStationSchema,
+  stationQuerySchema,
+  updateStationSchema,
+} from '../utils/validations/station.validation.ts';
 
 // HTTP layer for station endpoints: request validate karke StationService call karta hai aur standardized JSON bhejta hai.
 export class StationController {
